@@ -2714,7 +2714,7 @@ MonoBehaviour:
   deathDelay: 1
   groundLayerName: Ground
   groundTag: Ground
-  bossPrefab: {fileID: 7389879856156611526, guid: 7c1daeed0bb17ad4bb2d06ffae0306e1, type: 3}
+  bossPrefab: {fileID: 1477468211681012798, guid: a58047038c4d445438c3ca4fd05dcbe4, type: 3}
   bossPrefabScale: 1
   minionBeeMax: 2
   minionBeeDamage: 5
