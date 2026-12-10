@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections;
+using PopAdventure.Fase1;   // DNRig / DNAnim (rig procedural da Donna)
 
 public class BossDonna : MonoBehaviour, IDamageable
 {
@@ -7,6 +8,22 @@ public class BossDonna : MonoBehaviour, IDamageable
     [Header("Stats")]
     [SerializeField] private int maxHP             = 300;
     [SerializeField] private int phase2HPThreshold = 150;
+
+    // ── MÚSICA / RITMO ────────────────────────────────────────────
+    [Header("Música / Ritmo")]
+    [SerializeField] private float phase1Bpm = 120f;
+    [SerializeField] private float phase2Bpm = 140f;
+
+    // ── ANIMAÇÃO (DNRig) ──────────────────────────────────────────
+    [Header("Animação (DNRig)")]
+    [Tooltip("Deixe vazio: o script acha o DNRig no filho 'Visual'.")]
+    [SerializeField] private DNRig rig;
+    [Tooltip("Batidas de preparação antes de soltar o patins. Os patins saem 0.25 batida depois: 0.75 = saem EXATAMENTE na batida seguinte ao ataque.")]
+    [SerializeField] private float skateWindBeats    = 0.75f;
+    [SerializeField] private float skateThrowBeats   = 1f;
+    [SerializeField] private float skateRecoverBeats = 1f;
+    [Tooltip("Segundos até o boss sumir depois de morrer (ela fica deitada no chão nesse tempo).")]
+    [SerializeField] private float destroyDelay = 3f;
 
     // ── PROJÉTEIS ─────────────────────────────────────────────────
     [Header("Projéteis")]
@@ -49,14 +66,21 @@ public class BossDonna : MonoBehaviour, IDamageable
     private bool isDead;
     private bool isPhase2;
     private bool isBossActive = false;
+    private bool introDone    = false;   // ataques só começam depois da Intro
+    private bool isPhaseChanging = false; // sem ataques durante a animação de mudança de fase
     private int  healDropCount = 0;
     private int  attackPattern = 0;
     private bool isHurt        = false;
     private bool isFlashing    = false;
     private Coroutine hurtCoroutine;
 
+    // ── RELÓGIO DE BATIDAS DO RIG ────────────────────────────────
+    // O DNRig mede tudo em BATIDAS. Aqui o relógio anda sozinho no BPM da fase e é "puxado" para a batida
+    // real a cada evento do RhythmManager (assim a dança fica colada na música sem depender da API dele).
+    private double beatPos;
+    private bool   clockRunning;
+
     // ── COMPONENTES ───────────────────────────────────────────────
-    private Animator         anim;
     private AudioSource      audioSource;
     private SpriteRenderer[] bodyParts;
     private Color[]          originalColors;
@@ -66,11 +90,21 @@ public class BossDonna : MonoBehaviour, IDamageable
     public System.Action<int, int> OnHealthChanged;
     public System.Action           OnBossDefeated;
 
+    private float CurrentBpm   { get { return isPhase2 ? phase2Bpm : phase1Bpm; } }
+    private float BeatSeconds  { get { return 60f / Mathf.Max(1f, CurrentBpm); } }
+
     void Awake()
     {
-        anim        = GetComponent<Animator>();
         audioSource = GetComponent<AudioSource>();
         currentHP   = maxHP;
+
+        // OBS: "obj?.Metodo()" NÃO funciona com objetos da Unity (um componente que não existe é um "null falso"
+        // e o ?. chama o método mesmo assim => MissingComponentException). Por isso tudo aqui usa "if (x != null)".
+        if (rig == null) rig = GetComponentInChildren<DNRig>(true);
+        if (rig == null)
+            Debug.LogError("[BossDonna] DNRig não encontrado nos filhos de '" + name + "'. Use o menu Pop Adventure > Fase 1 > Colocar Donna no objeto selecionado.", this);
+        else
+            rig.SkateReleased += OnSkateReleased;
 
         bodyParts      = GetComponentsInChildren<SpriteRenderer>(true);
         originalColors = new Color[bodyParts.Length];
@@ -86,14 +120,29 @@ public class BossDonna : MonoBehaviour, IDamageable
 
     void Start()
     {
-        player = PlayerController.Instance?.transform;
+        if (PlayerController.Instance != null)
+            player = PlayerController.Instance.transform;
 
         // Oculta a UI de HP ao carregar a cena
-        bossHPUI?.Hide();
+        if (bossHPUI != null) bossHPUI.Hide();
+
+        // Antes da luta: parada, cabeça baixa
+        if (rig != null) rig.PlayDormant();
     }
 
-    void OnEnable()  => RhythmManager.OnBeatNumberStatic += OnBeat;
-    void OnDisable() => RhythmManager.OnBeatNumberStatic -= OnBeat;
+    void Update()
+    {
+        if (clockRunning)
+            beatPos += Time.deltaTime * CurrentBpm / 60.0;
+    }
+
+    void OnEnable()  { RhythmManager.OnBeatNumberStatic += OnBeat; }
+    void OnDisable() { RhythmManager.OnBeatNumberStatic -= OnBeat; }
+
+    void OnDestroy()
+    {
+        if (rig != null) rig.SkateReleased -= OnSkateReleased;
+    }
 
     // ── ATIVAÇÃO ─────────────────────────────────────────────────
     public void ActivateBoss()
@@ -102,17 +151,47 @@ public class BossDonna : MonoBehaviour, IDamageable
 
         isBossActive = true;
         Debug.Log("[BossDonna] Boss Ativado com sucesso!");
-        bossHPUI?.Show(currentHP, maxHP);
+        if (bossHPUI != null) bossHPUI.Show(currentHP, maxHP);
 
-        if (phase1Music != null)
-            RhythmManager.Instance?.StartMusic(phase1Music, 120f);
+        if (phase1Music != null && RhythmManager.Instance != null)
+            RhythmManager.Instance.StartMusic(phase1Music, phase1Bpm);
 
-        anim?.SetTrigger("Entrance");
+        // liga o relógio de batidas e começa a Intro (8 batidas; os ataques só começam quando ela termina)
+        beatPos = 0.0;
+        clockRunning = true;
+        if (rig != null) rig.BeatSourceOverride = RigBeat;
+        StartCoroutine(IntroRoutine());
+    }
+
+    private double RigBeat() { return beatPos; }
+
+    // puxa o relógio para a batida real (suave; se estiver muito fora, encaixa de uma vez)
+    private void SyncRigClock()
+    {
+        if (!clockRunning) return;
+        double err = System.Math.Round(beatPos) - beatPos;
+        beatPos += (System.Math.Abs(err) > 0.2) ? err : err * 0.25;
+    }
+
+    private IEnumerator IntroRoutine()
+    {
+        introDone = false;
+        if (rig != null)
+        {
+            rig.PlayIntro();
+            float timeout = Time.time + 8f * BeatSeconds * 1.5f + 1f;   // trava de segurança
+            while (rig != null && rig.Current == DNAnim.Intro && !isDead && Time.time < timeout)
+                yield return null;
+        }
+        introDone = true;
     }
 
     private void OnBeat(int beatNumber)
     {
+        SyncRigClock();
+
         if (!isBossActive || isDead) return;
+        if (!introDone || isPhaseChanging) return;
 
         if (beatNumber == 0)
         {
@@ -120,8 +199,9 @@ public class BossDonna : MonoBehaviour, IDamageable
         }
         else if (beatNumber == 2 && isPhase2)
         {
-            // Na Fase 2, realiza um ataque rápido extra no beat 2
-            StartCoroutine(SkateAttackCoroutine());
+            // Na Fase 2, realiza um ataque rápido extra no beat 2 (se ela já não estiver lançando)
+            if (rig == null || rig.Current != DNAnim.SkateThrow)
+                StartSkateAttack();
         }
     }
 
@@ -135,48 +215,66 @@ public class BossDonna : MonoBehaviour, IDamageable
         }
         else
         {
-            StartCoroutine(SkateAttackCoroutine());
+            StartSkateAttack();
         }
 
         attackPattern++;
     }
 
-    private IEnumerator SkateAttackCoroutine()
+    // Preparação -> lançamento -> recuperação. Os patins saem no evento SkateReleased do rig (OnSkateReleased).
+    private void StartSkateAttack()
     {
-        anim?.SetTrigger("AttackSkate");
-        PlaySFX(attackSFX);
-        yield return new WaitForSeconds(0.2f);
-        
-        SpawnSkateEvent();
+        if (isDead || isPhaseChanging) return;
+
+        if (rig != null)
+        {
+            rig.PlaySkateSequence(skateWindBeats, skateThrowBeats, skateRecoverBeats);
+        }
+        else
+        {
+            // sem rig: comportamento antigo (solta direto)
+            OnSkateReleased();
+        }
     }
 
     private IEnumerator DoubleSkateCoroutine()
     {
-        yield return StartCoroutine(SkateAttackCoroutine());
-        yield return new WaitForSeconds(0.3f);
-        yield return StartCoroutine(SkateAttackCoroutine());
+        StartSkateAttack();
+        yield return new WaitForSeconds(BeatSeconds * 1.5f);
+        StartSkateAttack();
+    }
+
+    private void OnSkateReleased()
+    {
+        if (isDead) return;
+        PlaySFX(attackSFX);
+        SpawnSkateEvent();
     }
 
     public void SpawnSkateEvent()
     {
+        if (isDead) return;
         if (skateProjectilePrefab == null) return;
 
-        if (player == null) player = PlayerController.Instance?.transform;
+        if (player == null && PlayerController.Instance != null)
+            player = PlayerController.Instance.transform;
 
-        Vector2 dir = Vector2.right;
+        // A Donna olha para a ESQUERDA (o player chega pela esquerda): sem player, os patins vão para a esquerda
+        Vector2 dir = Vector2.left;
         if (player != null)
         {
             dir = (player.position - transform.position).normalized;
             dir.y = 0f;
-            if (dir == Vector2.zero) dir = Vector2.right;
+            if (dir == Vector2.zero) dir = Vector2.left;
         }
 
-        Vector3 spawnPos = skateSpawnPoint != null
-            ? skateSpawnPoint.position
-            : transform.position + Vector3.right;
+        Vector3 spawnPos;
+        if (skateSpawnPoint != null)  spawnPos = skateSpawnPoint.position;
+        else if (rig != null)         spawnPos = rig.SkateSpawn.position;
+        else                          spawnPos = transform.position + Vector3.left;
 
         GameObject obj = Instantiate(skateProjectilePrefab, spawnPos, Quaternion.identity);
-        
+
         SkateProjectile skateScript = obj.GetComponent<SkateProjectile>();
         if (skateScript != null)
         {
@@ -191,8 +289,8 @@ public class BossDonna : MonoBehaviour, IDamageable
         currentHP -= damage;
         currentHP = Mathf.Clamp(currentHP, 0, maxHP);
 
-        OnHealthChanged?.Invoke(currentHP, maxHP);
-        bossHPUI?.UpdateHP(currentHP, maxHP);
+        if (OnHealthChanged != null) OnHealthChanged.Invoke(currentHP, maxHP);
+        if (bossHPUI != null) bossHPUI.UpdateHP(currentHP, maxHP);
 
         if (!isFlashing)
             StartCoroutine(DamageFlashCoroutine());
@@ -217,41 +315,45 @@ public class BossDonna : MonoBehaviour, IDamageable
     private void EnterPhase2()
     {
         isPhase2 = true;
-        anim?.SetTrigger("Phase2");
         PlaySFX(phase2SFX);
         if (phase2Effect != null) phase2Effect.Play();
 
-        if (phase2Music != null)
-            RhythmManager.Instance?.StartMusic(phase2Music, 140f);
+        if (phase2Music != null && RhythmManager.Instance != null)
+            RhythmManager.Instance.StartMusic(phase2Music, phase2Bpm);
+
+        StartCoroutine(PhaseChangeRoutine());
+    }
+
+    private IEnumerator PhaseChangeRoutine()
+    {
+        isPhaseChanging = true;
+        if (rig != null)
+        {
+            rig.SetPhase(2);          // dança mais intensa daqui para frente
+            rig.PlayPhaseChange();    // 4 batidas
+            float timeout = Time.time + 4f * BeatSeconds * 1.5f + 0.5f;   // trava de segurança
+            while (rig != null && rig.Current == DNAnim.PhaseChange && !isDead && Time.time < timeout)
+                yield return null;
+        }
+        isPhaseChanging = false;
     }
 
     private IEnumerator HurtCoroutine()
     {
         isHurt = true;
-        
-        if (anim != null)
-        {
-            anim.ResetTrigger("AttackSkate");
-            anim.ResetTrigger("Hurt");
-            anim.SetTrigger("Hurt");
-        }
 
+        if (rig != null) rig.Hurt();   // recuo sobreposto à animação atual
         PlaySFX(hurtSFX);
 
         yield return new WaitForSeconds(0.35f);
 
-        if (anim != null)
-        {
-            anim.ResetTrigger("Hurt");
-        }
-        
         isHurt = false;
     }
 
+    // mantido para compatibilidade (era chamado por Animation Event do Animator antigo)
     public void OnHurtAnimationEnd()
     {
         isHurt = false;
-        if (anim != null) anim.ResetTrigger("Hurt");
     }
 
     private IEnumerator DamageFlashCoroutine()
@@ -282,14 +384,11 @@ public class BossDonna : MonoBehaviour, IDamageable
 
         Debug.Log("[BossDonna] Boss derrotado! Notificando a PhaseExit...");
 
-        OnBossDefeated?.Invoke();
+        if (OnBossDefeated != null) OnBossDefeated.Invoke();
 
-        bossHPUI?.Hide();
+        if (bossHPUI != null) bossHPUI.Hide();
 
-        if (anim != null && HasParameter(anim, "Die"))
-        {
-            anim.SetTrigger("Die");
-        }
+        if (rig != null) rig.PlayDie();   // cambaleia, cai para trás e fica no chão
 
         PlaySFX(deathSFX);
 
@@ -301,15 +400,6 @@ public class BossDonna : MonoBehaviour, IDamageable
         StartCoroutine(DieSequence());
     }
 
-    private bool HasParameter(Animator animator, string paramName)
-    {
-        foreach (AnimatorControllerParameter param in animator.parameters)
-        {
-            if (param.name == paramName) return true;
-        }
-        return false;
-    }
-
     private IEnumerator DieSequence()
     {
         var colliders = GetComponentsInChildren<Collider2D>();
@@ -318,7 +408,7 @@ public class BossDonna : MonoBehaviour, IDamageable
             col.enabled = false;
         }
 
-        yield return new WaitForSeconds(1.5f);
+        yield return new WaitForSeconds(destroyDelay);
         Destroy(gameObject);
     }
 
