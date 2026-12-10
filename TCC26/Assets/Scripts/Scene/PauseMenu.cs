@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using System.Collections;
@@ -8,6 +9,11 @@ using System.Collections;
 /// Abre com ESC em qualquer fase. Usa um Canvas criado por código.
 /// Adicione este script a um GameObject vazio chamado "PauseMenu" na cena do GameManager
 /// ou em cada cena de fase. Se o GameManager usar DontDestroyOnLoad, coloque lá.
+///
+/// CORREÇÕES PARA A BUILD:
+///  - Garante que existe um EventSystem (sem ele nenhum clique chega nos botões).
+///  - Destrava e mostra o cursor durante a pausa e restaura ao retomar.
+///  - Esconde o painel ao reiniciar a fase / voltar ao Hub (o objeto é DontDestroyOnLoad).
 /// </summary>
 public class PauseMenu : MonoBehaviour
 {
@@ -25,6 +31,10 @@ public class PauseMenu : MonoBehaviour
     // Estado
     private bool isPaused = false;
     private bool initialized = false;
+
+    // Cursor (restaurado ao retomar)
+    private CursorLockMode previousLockState = CursorLockMode.None;
+    private bool           previousCursorVisible = true;
 
     // UI
     private Canvas         canvas;
@@ -63,19 +73,33 @@ public class PauseMenu : MonoBehaviour
 
     public void Pause()
     {
+        if (isPaused) return;
+
+        // Garante UI inicializada e EventSystem presente (essencial na build)
+        BuildUI();
+        EnsureEventSystem();
+
         isPaused = true;
         Time.timeScale = 0f;
+
+        // Cursor livre para clicar nos botões
+        previousLockState     = Cursor.lockState;
+        previousCursorVisible = Cursor.visible;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible   = true;
+
         SetPanelVisible(true);
 
         // Atualiza o slider com o volume atual
         if (volumeSlider != null)
-            volumeSlider.value = AudioListener.volume;
+            volumeSlider.SetValueWithoutNotify(AudioListener.volume);
     }
 
     public void Resume()
     {
         isPaused = false;
         Time.timeScale = 1f;
+        RestoreCursor();
         SetPanelVisible(false);
     }
 
@@ -83,6 +107,8 @@ public class PauseMenu : MonoBehaviour
     {
         isPaused = false;
         Time.timeScale = 1f;
+        RestoreCursor();
+        SetPanelVisible(false);
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
@@ -90,6 +116,8 @@ public class PauseMenu : MonoBehaviour
     {
         isPaused = false;
         Time.timeScale = 1f;
+        RestoreCursor();
+        SetPanelVisible(false);
         SceneManager.LoadScene(hubSceneName);
     }
 
@@ -105,6 +133,41 @@ public class PauseMenu : MonoBehaviour
     private void OnVolumeChanged(float value)
     {
         AudioListener.volume = value;
+    }
+
+    private void RestoreCursor()
+    {
+        Cursor.lockState = previousLockState;
+        Cursor.visible   = previousCursorVisible;
+    }
+
+    // ── EventSystem ──────────────────────────────────────────────
+
+    /// <summary>
+    /// Sem EventSystem os botões do Canvas não recebem clique.
+    /// No Editor costuma existir um na cena; na build pode não existir.
+    /// </summary>
+    private void EnsureEventSystem()
+    {
+        var es = EventSystem.current;
+        if (es == null) es = FindFirstObjectByType<EventSystem>();
+
+        if (es == null)
+        {
+            var go = new GameObject("EventSystem");
+            es = go.AddComponent<EventSystem>();
+        }
+
+        if (es.GetComponent<BaseInputModule>() == null)
+        {
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+            es.gameObject.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+#else
+            es.gameObject.AddComponent<StandaloneInputModule>();
+#endif
+        }
+
+        if (!es.enabled) es.enabled = true;
     }
 
     // ── Construção da UI por código ───────────────────────────────
@@ -171,6 +234,7 @@ public class PauseMenu : MonoBehaviour
         txt.fontStyle = FontStyle.Bold;
         txt.color     = textColor;
         txt.alignment = TextAnchor.MiddleCenter;
+        txt.raycastTarget = false; // label não precisa bloquear clique
         var rect = go.GetComponent<RectTransform>();
         rect.sizeDelta     = new Vector2(600f, 80f);
         rect.anchoredPosition = anchoredPos;
@@ -183,6 +247,7 @@ public class PauseMenu : MonoBehaviour
         var img = go.AddComponent<Image>();
         img.color = buttonColor;
         var btn = go.AddComponent<Button>();
+        btn.targetGraphic = img;
 
         // Hover via ColorBlock
         var cb = btn.colors;
@@ -207,6 +272,7 @@ public class PauseMenu : MonoBehaviour
         txt.fontStyle = FontStyle.Bold;
         txt.color     = Color.black;
         txt.alignment = TextAnchor.MiddleCenter;
+        txt.raycastTarget = false; // o clique vai para a Image do botão
         var txtRect = txtGo.GetComponent<RectTransform>();
         txtRect.anchorMin = Vector2.zero;
         txtRect.anchorMax = Vector2.one;
