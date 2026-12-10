@@ -1,11 +1,15 @@
 
 using System.Collections;
 using UnityEngine;
+using PopAdventure.QueenBee;   // QBRig / QBAnim (rig procedural da Queen Bee)
 
 namespace PopAdventure.Hive
 {
     /// <summary>
     /// Rainha Abelha — boss da Fase 2. Todos os ataques saem das batidas/compassos (4/4, 108 BPM).
+    ///
+    /// ANIMAÇÃO: se o prefab da Rainha tiver o QBRig (rig procedural da Queen Bee), cada ataque toca a animação certa,
+    /// sincronizada com a música (HiveBeatDriver.SongBeat). Sem QBRig, tudo funciona como antes.
     ///
     /// MODO FÁCIL (EasyMode, padrão ligado; HiveLevelBootstrap ▸ Boss): projéteis, ondas, chuva e investida
     /// ×SpeedMul de velocidade; leque dispara 1x por compasso (fase 2: 3 ferrões, sem tiro extra); a mira do
@@ -49,6 +53,12 @@ namespace PopAdventure.Hive
         private float squashCur = 1f, squashTarget = 1f;
         private float dashTrail;
         private Vector2 dashStart;
+
+        // ── Rig procedural (QBRig) ──
+        private QBRig rig;
+        private float visualCenterY;     // quanto descer o Visual (unid. do prefab): o prefab tem a origem nos PÉS; a hitbox é centrada no corpo
+        private bool  rigSongClock;      // false = relógio interno (durante a Intro); true = relógio da música (HiveBeatDriver.SongBeat)
+        private float rigLockUntil;      // durante a Mudança de Fase nenhum ataque troca a animação
 
         public void Init(HiveQueenArena a, float x0, float x1, float floor, float ceil, float hp, GameObject prefab = null, Vector3? prefabScale = null)
         {
@@ -95,6 +105,20 @@ namespace PopAdventure.Hive
                 );
 
                 visualRenderers = visual.GetComponentsInChildren<SpriteRenderer>(true);
+
+                // Rig procedural: se o prefab tiver QBRig, os ataques passam a animar o corpo
+                rig = v.GetComponentInChildren<QBRig>(true);
+                if (rig != null)
+                {
+                    var cfg = HiveBossPrefabConfig.Instance;
+                    visualCenterY = cfg != null ? cfg.bossPrefabCenterY : 1.8f;
+                    rig.BeatSourceOverride = RigBeat;
+                    rig.SetPhase(1);
+
+                    // a Intro dura o mesmo que a descida até o ponto de paira (5 u/s)
+                    float descent = (pos - new Vector2(centerX, hoverY)).magnitude / 5f;
+                    rig.Play(QBAnim.Intro, Mathf.Clamp(descent / BeatSec(), 3f, 12f));
+                }
             }
             else
             {
@@ -138,6 +162,46 @@ namespace PopAdventure.Hive
             }
         }
 
+        // ============================================================
+        // Rig (QBRig)
+
+        private static float BeatSec()
+        {
+            float b = (float)HiveBeatDriver.BeatInterval;
+            return b > 0.05f ? b : 60f / 108f;
+        }
+
+        // relógio de batidas do rig: interno na Intro (a música pode ainda não ter começado); depois, a posição REAL da música
+        private double RigBeat()
+        {
+            if (rigSongClock && HiveBeatDriver.Running)
+                return System.Math.Max(0.0, HiveBeatDriver.SongBeat);
+
+            return Time.timeAsDouble * (108.0 / 60.0);
+        }
+
+        private bool RigFree()
+        {
+            return rig != null && !dead && Time.time >= rigLockUntil;
+        }
+
+        private void RigPlay(QBAnim anim)
+        {
+            if (RigFree()) rig.Play(anim);
+        }
+
+        private void RigSting(float warnBeats, float diveBeats, float recoverBeats)
+        {
+            if (RigFree()) rig.PlayStingSequence(warnBeats, diveBeats, recoverBeats);
+        }
+
+        private void RigIntroDone()
+        {
+            if (rig == null) return;
+            rigSongClock = true;   // a partir daqui a dança usa a batida real da música
+            rig.PlayIdle();
+        }
+
         private void OnEnable() { HiveBeatDriver.OnBeat += HandleBeat; }
         private void OnDisable() { HiveBeatDriver.OnBeat -= HandleBeat; }
 
@@ -173,6 +237,10 @@ namespace PopAdventure.Hive
                 case Pattern.Volley:
                     if (inBar == 0) SetMode(Mode.Hover);
 
+                    // Rajada: carrega e EMPURRA 1 batida depois = quando o leque sai (batida 1; na fase 2 também na batida 3)
+                    if (inBar == 0 || (phase2 && inBar == 2))
+                        RigPlay(QBAnim.Gust);
+
                     if (EasyMode)
                     {
                         if (inBar == 1 || (phase2 && inBar == 3))
@@ -204,9 +272,17 @@ namespace PopAdventure.Hive
                     }
                     else if (inBar == 3)
                         StartDive();
+
+                    // Ferrão: aviso (batidas 1-3) -> mergulho (batida 3 até o impacto na batida 4) -> recuperação
+                    if (inBar == 1)
+                        RigSting(2f, 1f, 1f);
                     break;
 
                 case Pattern.Grounded:
+                    // Enxame: junta as mãos e abre 1 batida depois = quando as abelhas aparecem (batida 3)
+                    if (inBar == 1 && arena.AliveBees() < (phase2 ? 4 : 2))
+                        RigPlay(QBAnim.Swarm);
+
                     if (inBar == 0)
                         Impact();
                     else if (inBar == 2)
@@ -220,12 +296,24 @@ namespace PopAdventure.Hive
 
                 case Pattern.Rain:
                     if (inBar == 0) SetMode(Mode.Hover);
+
+                    // Orbs de mel: a mão da frente lança a cada batida (a partir da 1ª do tempo da animação).
+                    // Começa com 1 batida de adiantamento para o 1º lançamento cair junto com a 1ª gota.
+                    if (inBar == 0 && RigFree())
+                        rig.Play(QBAnim.Orbs, 5f, 0, RigBeat() - 1.0);
+
                     RainDrops(inBar);
                     break;
 
                 case Pattern.Dash:
                     if (inBar == 0)
+                    {
                         StartDashPrep();
+
+                        // Investida: aviso (batidas 0-2) -> corpo na horizontal durante a corrida (dura 1.7 batidas; mais no modo fácil)
+                        float dashBeats = 1.7f / (EasyMode ? Mathf.Clamp(SpeedMul, 0.4f, 1f) : 1f);
+                        RigSting(2f, dashBeats, 1f);
+                    }
                     else if (inBar == 1)
                     {
                         warn = true;
@@ -401,6 +489,8 @@ namespace PopAdventure.Hive
 
         private void OnHurt(HiveDamageable d, float amount, Vector2 from)
         {
+            if (rig != null && !dead) rig.Hurt();   // recuo sobreposto à animação atual
+
             float n = dmg.Normalized;
             arena.SetBossBar(n);
 
@@ -427,6 +517,15 @@ namespace PopAdventure.Hive
             warn = false;
 
             SetMode(Mode.Hover);
+
+            if (rig != null)
+            {
+                // Mudança de fase: dura o mesmo que a RageRoutine (1.2 s) e nenhum ataque troca a animação nesse tempo
+                rig.SetPhase(2);
+                rig.Play(QBAnim.PhaseChange, 1.2f / BeatSec());
+                rigLockUntil = Time.time + 1.2f;
+            }
+
             StartCoroutine(RageRoutine());
         }
 
@@ -459,6 +558,7 @@ namespace PopAdventure.Hive
 
             dead = true;
             mode = Mode.Dead;
+            if (rig != null) rig.PlayDie();   // cambaleia, cai para trás e fica deitada
             contact.active = false;
             warn = false;
 
@@ -552,6 +652,7 @@ namespace PopAdventure.Hive
                         dmg.invulnerable = false;
                         contact.active = true;
                         HiveFx.Ring(pos, HivePalette.Gold, 6f, 0.6f);
+                        RigIntroDone();
                     }
                     break;
 
@@ -625,6 +726,11 @@ namespace PopAdventure.Hive
                         HiveFx.Burst(pos, HivePalette.Gold, 2, 1.5f, 0.35f, 0.3f);
                     }
                     break;
+
+                case Mode.Dead:
+                    // cai até o chão: a animação de morte do rig deita o corpo rente ao piso
+                    pos.y = Mathf.MoveTowards(pos.y, restY, 6f * dt);
+                    break;
             }
 
             transform.position = pos;
@@ -646,6 +752,10 @@ namespace PopAdventure.Hive
                     squashCur * pulse * baseVisualScale.y,
                     1f
                 );
+
+                // o prefab do QBRig tem a origem nos PÉS: desce o Visual para o corpo ficar centrado na hitbox
+                if (rig != null)
+                    visual.localPosition = new Vector3(0f, -visualCenterY * visual.localScale.y, 0f);
             }
 
             hurt.radius = BodyRadius * squashCur;
