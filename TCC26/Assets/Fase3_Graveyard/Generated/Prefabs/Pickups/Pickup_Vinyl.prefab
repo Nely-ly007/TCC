@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 5761293041278314755}
   - component: {fileID: 4365156235694196829}
   - component: {fileID: 8030963596893241547}
+  - component: {fileID: 6439687929157085363}
   m_Layer: 0
   m_Name: Pickup_Vinyl
   m_TagString: Untagged
@@ -88,6 +89,25 @@ MonoBehaviour:
   collectSfx: {fileID: 0}
   bobHeight: 0.12
   pulseAmount: 0.12
+--- !u!114 &6439687929157085363
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3274314647168994005}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a63bfde1c6732d7498c5a69884840ed6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CollectibleVinyl
+  value: 1
+  attractRadius: 2
+  attractSpeed: 8
+  collectSFX: {fileID: 0}
+  rotationSpeed: 120
+  bobHeight: 0.1
+  bobSpeed: 3
 --- !u!1 &8201068978368631311
 GameObject:
   m_ObjectHideFlags: 0
