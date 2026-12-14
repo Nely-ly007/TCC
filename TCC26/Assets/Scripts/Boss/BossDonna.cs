@@ -25,6 +25,17 @@ public class BossDonna : MonoBehaviour, IDamageable
     [Tooltip("Segundos até o boss sumir depois de morrer (ela fica deitada no chão nesse tempo).")]
     [SerializeField] private float destroyDelay = 3f;
 
+    // ── DIAGNÓSTICO ───────────────────────────────────────────────
+    [Header("Diagnóstico")]
+    [Tooltip("Escreve no Console cada passo importante (ativação, dano, patins). Desligue quando tudo estiver funcionando.")]
+    [SerializeField] private bool debugLogs = true;
+    [Tooltip("Se o boss NÃO tiver nenhum Collider2D (nem nos filhos), cria um BoxCollider2D do tamanho do corpo da Donna.")]
+    [SerializeField] private bool autoCollider = true;
+    [Tooltip("O collider criado automaticamente é Trigger (o player atravessa o boss; as notas musicais acertam do mesmo jeito).")]
+    [SerializeField] private bool autoColliderIsTrigger = true;
+    [Tooltip("Marque se os patins saírem para o lado ERRADO. A direção já é calculada do boss para o player; esta caixa só inverte o resultado.")]
+    [SerializeField] private bool invertSkateDirection = false;
+
     // ── PROJÉTEIS ─────────────────────────────────────────────────
     [Header("Projéteis")]
     [SerializeField] private GameObject skateProjectilePrefab;
@@ -116,6 +127,46 @@ public class BossDonna : MonoBehaviour, IDamageable
 
         if (bossHPUI == null)
             bossHPUI = FindObjectOfType<BossHPUIToolkit>();
+
+        EnsureCollider();
+    }
+
+    private void Log(string msg)
+    {
+        if (debugLogs) Debug.Log("[BossDonna] " + msg, this);
+    }
+
+    // O rig NÃO tem collider. Se o collider do boss estava no sprite antigo (e ele foi removido/desligado), ninguém consegue acertá-lo.
+    private void EnsureCollider()
+    {
+        Collider2D existing = GetComponentInChildren<Collider2D>();   // só objetos ativos
+        if (existing != null)
+        {
+            Log("Collider2D encontrado: '" + existing.name + "' (" + existing.GetType().Name + ", trigger=" + existing.isTrigger + ", layer=" + LayerMask.LayerToName(existing.gameObject.layer) + ")");
+            return;
+        }
+        if (!autoCollider)
+        {
+            Debug.LogWarning("[BossDonna] Nenhum Collider2D no boss: nada vai conseguir acertá-lo. Adicione um BoxCollider2D ou marque 'Auto Collider'.", this);
+            return;
+        }
+
+        bool has = false;
+        Bounds b = new Bounds(transform.position, Vector3.zero);
+        for (int i = 0; i < bodyParts.Length; i++)
+        {
+            if (bodyParts[i] == null || bodyParts[i].sprite == null) continue;
+            if (!has) { b = bodyParts[i].bounds; has = true; }
+            else b.Encapsulate(bodyParts[i].bounds);
+        }
+        if (!has) { Debug.LogWarning("[BossDonna] Sem sprites para medir o collider automático.", this); return; }
+
+        Vector3 ls = transform.lossyScale;
+        BoxCollider2D box = gameObject.AddComponent<BoxCollider2D>();
+        box.isTrigger = autoColliderIsTrigger;
+        box.offset = (Vector2)transform.InverseTransformPoint(b.center);
+        box.size   = new Vector2(b.size.x * 0.8f / Mathf.Max(0.01f, Mathf.Abs(ls.x)), b.size.y / Mathf.Max(0.01f, Mathf.Abs(ls.y)));
+        Log("Nenhum Collider2D encontrado: criei um BoxCollider2D automático (offset=" + box.offset + ", size=" + box.size + ", trigger=" + box.isTrigger + ").");
     }
 
     void Start()
@@ -128,6 +179,11 @@ public class BossDonna : MonoBehaviour, IDamageable
 
         // Antes da luta: parada, cabeça baixa
         if (rig != null) rig.PlayDormant();
+
+        Log("Start: rig=" + (rig != null) + ", skatePrefab=" + (skateProjectilePrefab != null) + ", skateSpawn=" + (skateSpawnPoint != null)
+            + ", bossHPUI=" + (bossHPUI != null) + ", player=" + (player != null) + ", RhythmManager=" + (RhythmManager.Instance != null));
+        if (skateProjectilePrefab == null) Debug.LogWarning("[BossDonna] 'Skate Projectile Prefab' está vazio: os patins não vão aparecer.", this);
+        if (bossHPUI == null) Debug.LogWarning("[BossDonna] 'Boss HP UI' não encontrado na cena: a barra de vida do boss não vai atualizar.", this);
     }
 
     void Update()
@@ -151,6 +207,7 @@ public class BossDonna : MonoBehaviour, IDamageable
 
         isBossActive = true;
         Debug.Log("[BossDonna] Boss Ativado com sucesso!");
+        Log("HP " + currentHP + "/" + maxHP + " | bossHPUI=" + (bossHPUI != null));
         if (bossHPUI != null) bossHPUI.Show(currentHP, maxHP);
 
         if (phase1Music != null && RhythmManager.Instance != null)
@@ -225,6 +282,7 @@ public class BossDonna : MonoBehaviour, IDamageable
     private void StartSkateAttack()
     {
         if (isDead || isPhaseChanging) return;
+        Log("Ataque de patins: começou a preparação");
 
         if (rig != null)
         {
@@ -247,6 +305,7 @@ public class BossDonna : MonoBehaviour, IDamageable
     private void OnSkateReleased()
     {
         if (isDead) return;
+        Log("Patins soltos (evento do rig)");
         PlaySFX(attackSFX);
         SpawnSkateEvent();
     }
@@ -254,7 +313,11 @@ public class BossDonna : MonoBehaviour, IDamageable
     public void SpawnSkateEvent()
     {
         if (isDead) return;
-        if (skateProjectilePrefab == null) return;
+        if (skateProjectilePrefab == null)
+        {
+            Debug.LogWarning("[BossDonna] SpawnSkateEvent: 'Skate Projectile Prefab' está vazio.", this);
+            return;
+        }
 
         if (player == null && PlayerController.Instance != null)
             player = PlayerController.Instance.transform;
@@ -268,6 +331,8 @@ public class BossDonna : MonoBehaviour, IDamageable
             if (dir == Vector2.zero) dir = Vector2.left;
         }
 
+        if (invertSkateDirection) dir = -dir;
+
         Vector3 spawnPos;
         if (skateSpawnPoint != null)  spawnPos = skateSpawnPoint.position;
         else if (rig != null)         spawnPos = rig.SkateSpawn.position;
@@ -280,14 +345,26 @@ public class BossDonna : MonoBehaviour, IDamageable
         {
             skateScript.Init(dir, skateSpeed, skateDamage);
         }
+        else
+        {
+            Debug.LogWarning("[BossDonna] O prefab dos patins não tem o script SkateProjectile: ele vai ficar parado.", this);
+        }
+        Log("Patins criados em " + spawnPos + " | direção " + dir + " (boss.x=" + transform.position.x.ToString("F1")
+            + (player != null ? ", player.x=" + player.position.x.ToString("F1") : ", sem player")
+            + ", invertido=" + invertSkateDirection + ") | velocidade " + skateSpeed + " | dano " + skateDamage);
     }
 
     public void TakeDamage(int damage)
     {
-        if (isDead || !isBossActive) return;
+        if (isDead || !isBossActive)
+        {
+            Log("TakeDamage(" + damage + ") IGNORADO: isDead=" + isDead + ", isBossActive=" + isBossActive + " (o BossTrigger precisa chamar ActivateBoss)");
+            return;
+        }
 
         currentHP -= damage;
         currentHP = Mathf.Clamp(currentHP, 0, maxHP);
+        Log("Dano " + damage + " -> HP " + currentHP + "/" + maxHP + " | bossHPUI=" + (bossHPUI != null));
 
         if (OnHealthChanged != null) OnHealthChanged.Invoke(currentHP, maxHP);
         if (bossHPUI != null) bossHPUI.UpdateHP(currentHP, maxHP);
@@ -410,6 +487,17 @@ public class BossDonna : MonoBehaviour, IDamageable
 
         yield return new WaitForSeconds(destroyDelay);
         Destroy(gameObject);
+    }
+
+    // Botão direito no componente "Boss Donna" (em Play) > "Diagnóstico": escreve o estado completo no Console
+    [ContextMenu("Diagnóstico")]
+    private void Diagnostico()
+    {
+        Debug.Log("[BossDonna] DIAGNÓSTICO | ativo=" + isBossActive + " intro=" + introDone + " morto=" + isDead + " fase2=" + isPhase2 + " HP=" + currentHP + "/" + maxHP
+            + "\n rig=" + (rig != null) + " skatePrefab=" + (skateProjectilePrefab != null) + " skateSpawn=" + (skateSpawnPoint != null) + " bossHPUI=" + (bossHPUI != null)
+            + "\n RhythmManager=" + (RhythmManager.Instance != null) + " player=" + (player != null) + " Time.timeScale=" + Time.timeScale, this);
+        foreach (Collider2D c in GetComponentsInChildren<Collider2D>(true))
+            Debug.Log("[BossDonna]  collider '" + c.name + "' " + c.GetType().Name + " enabled=" + c.enabled + " trigger=" + c.isTrigger + " layer=" + LayerMask.LayerToName(c.gameObject.layer) + " bounds=" + c.bounds, c);
     }
 
     private void PlaySFX(AudioClip clip)
