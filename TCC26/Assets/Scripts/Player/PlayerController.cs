@@ -428,6 +428,7 @@ public class PlayerController : MonoBehaviour
     }
 
     public int TotalMaxHP => maxHP + bonusMaxHP;
+    public int CurrentHP => currentHP;
 
     // DAMAGE FLASH
     private IEnumerator DamageFlash()
