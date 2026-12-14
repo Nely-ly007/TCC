@@ -247,11 +247,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2169035930630841253, guid: 8448df4396a88f24ca7789e39e0387e8, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.87
+      value: 1.22
       objectReference: {fileID: 0}
     - target: {fileID: 2169035930630841253, guid: 8448df4396a88f24ca7789e39e0387e8, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.55
+      value: 0.49
       objectReference: {fileID: 0}
     - target: {fileID: 6389919188728919149, guid: 8448df4396a88f24ca7789e39e0387e8, type: 3}
       propertyPath: m_LocalPosition.x
@@ -16664,6 +16664,11 @@ MonoBehaviour:
   skateThrowBeats: 1
   skateRecoverBeats: 1
   destroyDelay: 3
+  debugLogs: 1
+  autoCollider: 1
+  autoColliderIsTrigger: 1
+  invertSkateDirection: 0
+  skateAim: 0
   skateProjectilePrefab: {fileID: 2570864471619808636, guid: 91dddf9dd832db443a8ec9ef19babeee, type: 3}
   skateDamage: 15
   skateSpeed: 6
