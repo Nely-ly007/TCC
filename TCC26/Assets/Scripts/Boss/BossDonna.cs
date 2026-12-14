@@ -4,11 +4,11 @@ using PopAdventure.Fase1;   // DNRig / DNAnim (rig procedural da Donna)
 
 public class BossDonna : MonoBehaviour, IDamageable
 {
-    private enum SkateAim { Frente, LadoDoPlayer }
+    private enum SkateAim { Esquerda, Frente, LadoDoPlayer }
 
     // ── STATS ─────────────────────────────────────────────────────
     [Header("Stats")]
-    [SerializeField] private int maxHP = 300;
+    [SerializeField] private int maxHP             = 300;
     [SerializeField] private int phase2HPThreshold = 150;
 
     // ── MÚSICA / RITMO ────────────────────────────────────────────
@@ -21,8 +21,8 @@ public class BossDonna : MonoBehaviour, IDamageable
     [Tooltip("Deixe vazio: o script acha o DNRig no filho 'Visual'.")]
     [SerializeField] private DNRig rig;
     [Tooltip("Batidas de preparação antes de soltar o patins. Os patins saem 0.25 batida depois: 0.75 = saem EXATAMENTE na batida seguinte ao ataque.")]
-    [SerializeField] private float skateWindBeats = 0.75f;
-    [SerializeField] private float skateThrowBeats = 1f;
+    [SerializeField] private float skateWindBeats    = 0.75f;
+    [SerializeField] private float skateThrowBeats   = 1f;
     [SerializeField] private float skateRecoverBeats = 1f;
     [Tooltip("Segundos até o boss sumir depois de morrer (ela fica deitada no chão nesse tempo).")]
     [SerializeField] private float destroyDelay = 3f;
@@ -37,21 +37,24 @@ public class BossDonna : MonoBehaviour, IDamageable
     [SerializeField] private bool autoColliderIsTrigger = true;
     [Tooltip("Marque se os patins saírem para o lado ERRADO. A direção já é calculada do boss para o player; esta caixa só inverte o resultado.")]
     [SerializeField] private bool invertSkateDirection = false;
-    [Tooltip("Frente = os patins saem para o lado em que a Donna está virada (o lado do 'SkateSpawn'), sempre coerente com o desenho. "
+    [Tooltip("Ao iniciar, força a Donna a olhar para a ESQUERDA (corrige Scale X positivo no 'Visual'). Mantenha marcado.")]
+    [SerializeField] private bool forceFaceLeft = true;
+    [Tooltip("Esquerda (padrão) = os patins SEMPRE andam para a esquerda, de onde o player chega. "
+           + "Frente = os patins saem para o lado em que a Donna está virada (o lado do 'SkateSpawn'), sempre coerente com o desenho. "
            + "Lado Do Player = para o lado onde o player está, como na versão antiga.")]
-    [SerializeField] private SkateAim skateAim = SkateAim.Frente;
+    [SerializeField] private SkateAim skateAim = SkateAim.Esquerda;
 
     // ── PROJÉTEIS ─────────────────────────────────────────────────
     [Header("Projéteis")]
     [SerializeField] private GameObject skateProjectilePrefab;
-    [SerializeField] private int skateDamage = 15;
-    [SerializeField] private float skateSpeed = 6f;
-    [SerializeField] private Transform skateSpawnPoint;
+    [SerializeField] private int        skateDamage     = 15;
+    [SerializeField] private float      skateSpeed      = 6f;
+    [SerializeField] private Transform  skateSpawnPoint;
 
     // ── DROPS DE CURA ─────────────────────────────────────────────
     [Header("Drops de Cura")]
     [SerializeField] private GameObject musicNoteHealPrefab;
-    [SerializeField] private int maxHealDrops = 2;
+    [SerializeField] private int        maxHealDrops = 2;
 
     // ── RECOMPENSA ────────────────────────────────────────────────
     [Header("Fragmento")]
@@ -74,45 +77,45 @@ public class BossDonna : MonoBehaviour, IDamageable
 
     // ── DAMAGE FLASH ──────────────────────────────────────────────
     [Header("Damage Flash")]
-    [SerializeField] private Color flashColor = new Color(1f, 0.2f, 0.2f);
+    [SerializeField] private Color flashColor    = new Color(1f, 0.2f, 0.2f);
     [SerializeField] private float flashDuration = 0.12f;
 
     // ── ESTADO ───────────────────────────────────────────────────
-    private int currentHP;
+    private int  currentHP;
     private bool isDead;
     private bool isPhase2;
     private bool isBossActive = false;
-    private bool introDone = false;   // ataques só começam depois da Intro
+    private bool introDone    = false;   // ataques só começam depois da Intro
     private bool isPhaseChanging = false; // sem ataques durante a animação de mudança de fase
-    private int healDropCount = 0;
-    private int attackPattern = 0;
-    private bool isHurt = false;
-    private bool isFlashing = false;
+    private int  healDropCount = 0;
+    private int  attackPattern = 0;
+    private bool isHurt        = false;
+    private bool isFlashing    = false;
     private Coroutine hurtCoroutine;
 
     // ── RELÓGIO DE BATIDAS DO RIG ────────────────────────────────
     // O DNRig mede tudo em BATIDAS. Aqui o relógio anda sozinho no BPM da fase e é "puxado" para a batida
     // real a cada evento do RhythmManager (assim a dança fica colada na música sem depender da API dele).
     private double beatPos;
-    private bool clockRunning;
+    private bool   clockRunning;
 
     // ── COMPONENTES ───────────────────────────────────────────────
-    private AudioSource audioSource;
+    private AudioSource      audioSource;
     private SpriteRenderer[] bodyParts;
-    private Color[] originalColors;
-    private Transform player;
+    private Color[]          originalColors;
+    private Transform        player;
 
     // ── EVENTS ───────────────────────────────────────────────────
     public System.Action<int, int> OnHealthChanged;
-    public System.Action OnBossDefeated;
+    public System.Action           OnBossDefeated;
 
-    private float CurrentBpm { get { return isPhase2 ? phase2Bpm : phase1Bpm; } }
-    private float BeatSeconds { get { return 60f / Mathf.Max(1f, CurrentBpm); } }
+    private float CurrentBpm   { get { return isPhase2 ? phase2Bpm : phase1Bpm; } }
+    private float BeatSeconds  { get { return 60f / Mathf.Max(1f, CurrentBpm); } }
 
     void Awake()
     {
         audioSource = GetComponent<AudioSource>();
-        currentHP = maxHP;
+        currentHP   = maxHP;
 
         // OBS: "obj?.Metodo()" NÃO funciona com objetos da Unity (um componente que não existe é um "null falso"
         // e o ?. chama o método mesmo assim => MissingComponentException). Por isso tudo aqui usa "if (x != null)".
@@ -122,7 +125,7 @@ public class BossDonna : MonoBehaviour, IDamageable
         else
             rig.SkateReleased += OnSkateReleased;
 
-        bodyParts = GetComponentsInChildren<SpriteRenderer>(true);
+        bodyParts      = GetComponentsInChildren<SpriteRenderer>(true);
         originalColors = new Color[bodyParts.Length];
         for (int i = 0; i < bodyParts.Length; i++)
         {
@@ -142,7 +145,7 @@ public class BossDonna : MonoBehaviour, IDamageable
     {
         Transform sp = skateSpawnPoint != null ? skateSpawnPoint : (rig != null ? rig.SkateSpawn : null);
         if (sp == null) return;
-        float side = sp.position.x - transform.position.x;
+        float side = sp.position.x - (rig != null ? rig.transform.position.x : transform.position.x);
         if (side > 0.01f)
             Debug.LogWarning("[BossDonna] A Donna está olhando para a DIREITA (o SkateSpawn está " + side.ToString("F1") + " à direita do boss). "
                 + "Ela deve olhar para a ESQUERDA: ponha Scale X NEGATIVO no objeto 'Visual' (ex.: -1, 1, 1; com escala 2: -2, 2, 2).", this);
@@ -184,7 +187,7 @@ public class BossDonna : MonoBehaviour, IDamageable
         BoxCollider2D box = gameObject.AddComponent<BoxCollider2D>();
         box.isTrigger = autoColliderIsTrigger;
         box.offset = (Vector2)transform.InverseTransformPoint(b.center);
-        box.size = new Vector2(b.size.x * 0.8f / Mathf.Max(0.01f, Mathf.Abs(ls.x)), b.size.y / Mathf.Max(0.01f, Mathf.Abs(ls.y)));
+        box.size   = new Vector2(b.size.x * 0.8f / Mathf.Max(0.01f, Mathf.Abs(ls.x)), b.size.y / Mathf.Max(0.01f, Mathf.Abs(ls.y)));
         Log("Nenhum Collider2D encontrado: criei um BoxCollider2D automático (offset=" + box.offset + ", size=" + box.size + ", trigger=" + box.isTrigger + ").");
     }
 
@@ -202,6 +205,11 @@ public class BossDonna : MonoBehaviour, IDamageable
         Log("Start: rig=" + (rig != null) + ", skatePrefab=" + (skateProjectilePrefab != null) + ", skateSpawn=" + (skateSpawnPoint != null)
             + ", bossHPUI=" + (bossHPUI != null) + ", player=" + (player != null) + ", RhythmManager=" + (RhythmManager.Instance != null));
         if (skateProjectilePrefab == null) Debug.LogWarning("[BossDonna] 'Skate Projectile Prefab' está vazio: os patins não vão aparecer.", this);
+        if (forceFaceLeft && rig != null && rig.transform.lossyScale.x > 0f)
+        {
+            rig.SetFacing(-1);
+            Log("Donna estava olhando para a DIREITA (Scale X positivo): virei para a ESQUERDA. Para fixar, ponha Scale X negativo no 'Visual' do prefab.");
+        }
         CheckFacing();
         if (bossHPUI == null) Debug.LogWarning("[BossDonna] 'Boss HP UI' não encontrado na cena: a barra de vida do boss não vai atualizar.", this);
     }
@@ -212,7 +220,7 @@ public class BossDonna : MonoBehaviour, IDamageable
             beatPos += Time.deltaTime * CurrentBpm / 60.0;
     }
 
-    void OnEnable() { RhythmManager.OnBeatNumberStatic += OnBeat; }
+    void OnEnable()  { RhythmManager.OnBeatNumberStatic += OnBeat; }
     void OnDisable() { RhythmManager.OnBeatNumberStatic -= OnBeat; }
 
     void OnDestroy()
@@ -343,21 +351,26 @@ public class BossDonna : MonoBehaviour, IDamageable
             player = PlayerController.Instance.transform;
 
         Vector3 spawnPos;
-        if (skateSpawnPoint != null) spawnPos = skateSpawnPoint.position;
-        else if (rig != null) spawnPos = rig.SkateSpawn.position;
-        else spawnPos = transform.position + Vector3.left;
+        if (skateSpawnPoint != null)  spawnPos = skateSpawnPoint.position;
+        else if (rig != null)         spawnPos = rig.SkateSpawn.position;
+        else                          spawnPos = transform.position + Vector3.left;
 
         // Direção dos patins. Padrão (Frente): para o lado em que a Donna está virada = o lado do SkateSpawn em relação ao boss.
         // Assim os patins SEMPRE saem pela frente dela e andam para longe do corpo, qualquer que seja o lado do player.
         Vector2 dir = Vector2.left;   // a Donna olha para a ESQUERDA (o player chega pela esquerda)
-        float side = spawnPos.x - transform.position.x;
-        if (skateAim == SkateAim.Frente)
+        float refX = rig != null ? rig.transform.position.x : transform.position.x;   // centro do DESENHO (a raiz do boss pode estar deslocada)
+        float side = spawnPos.x - refX;
+        if (skateAim == SkateAim.Esquerda)
+        {
+            // sempre para a esquerda, a partir do SkateSpawn (que já está na frente da Donna)
+        }
+        else if (skateAim == SkateAim.Frente)
         {
             if (Mathf.Abs(side) > 0.01f) dir = side > 0f ? Vector2.right : Vector2.left;
         }
         else if (player != null)
         {
-            dir = (player.position - transform.position).normalized;
+            dir = (player.position - new Vector3(refX, transform.position.y, 0f)).normalized;
             dir.y = 0f;
             if (dir == Vector2.zero) dir = Vector2.left;
         }
@@ -497,7 +510,15 @@ public class BossDonna : MonoBehaviour, IDamageable
 
         if (goldenDiscFragmentPrefab != null)
         {
-            Instantiate(goldenDiscFragmentPrefab, transform.position, Quaternion.identity);
+            // sobe um pouco: o boss cai no chão e o fragmento não pode nascer enterrado
+            Vector3 dropPos = transform.position + Vector3.up * 1.0f;
+            GameObject frag = Instantiate(goldenDiscFragmentPrefab, dropPos, Quaternion.identity);
+            if (!frag.activeSelf) frag.SetActive(true);
+            Log("Fragmento do Disco Dourado criado em " + dropPos);
+        }
+        else
+        {
+            Debug.LogError("[BossDonna] 'Golden Disc Fragment Prefab' está VAZIO no Inspector: o disco dourado não pode cair. Arraste o prefab do fragmento para esse campo.", this);
         }
 
         StartCoroutine(DieSequence());
