@@ -405,8 +405,11 @@ public class BossDonna : MonoBehaviour, IDamageable
         currentHP = Mathf.Clamp(currentHP, 0, maxHP);
         Log("Dano " + damage + " -> HP " + currentHP + "/" + maxHP + " | bossHPUI=" + (bossHPUI != null));
 
-        if (OnHealthChanged != null) OnHealthChanged.Invoke(currentHP, maxHP);
-        if (bossHPUI != null) bossHPUI.UpdateHP(currentHP, maxHP);
+        // try/catch: se a HUD/um assinante der erro, o boss continua levando dano e pode morrer normalmente
+        try { if (OnHealthChanged != null) OnHealthChanged.Invoke(currentHP, maxHP); }
+        catch (System.Exception e) { Debug.LogException(e, this); }
+        try { if (bossHPUI != null) bossHPUI.UpdateHP(currentHP, maxHP); }
+        catch (System.Exception e) { Debug.LogError("[BossDonna] ERRO dentro de BossHPUIToolkit.UpdateHP (é por isso que a barra não mexe):", this); Debug.LogException(e, this); }
 
         if (!isFlashing)
             StartCoroutine(DamageFlashCoroutine());
@@ -498,30 +501,39 @@ public class BossDonna : MonoBehaviour, IDamageable
         if (isDead) return;
         isDead = true;
 
-        Debug.Log("[BossDonna] Boss derrotado! Notificando a PhaseExit...");
+        Debug.Log("[BossDonna] Boss derrotado! Criando o fragmento e notificando a PhaseExit...");
 
-        if (OnBossDefeated != null) OnBossDefeated.Invoke();
+        // 1) O FRAGMENTO VEM PRIMEIRO: nada que dê erro depois (HUD, PhaseExit, animação) pode impedir o drop.
+        DropGoldenDiscFragment();
 
-        if (bossHPUI != null) bossHPUI.Hide();
+        // 2) o resto, cada um isolado
+        try { if (OnBossDefeated != null) OnBossDefeated.Invoke(); }
+        catch (System.Exception e) { Debug.LogError("[BossDonna] ERRO num assinante de OnBossDefeated (PhaseExit?):", this); Debug.LogException(e, this); }
 
-        if (rig != null) rig.PlayDie();   // cambaleia, cai para trás e fica no chão
+        try { if (bossHPUI != null) bossHPUI.Hide(); }
+        catch (System.Exception e) { Debug.LogError("[BossDonna] ERRO em BossHPUIToolkit.Hide:", this); Debug.LogException(e, this); }
+
+        try { if (rig != null) rig.PlayDie(); }   // cambaleia, cai para trás e fica no chão
+        catch (System.Exception e) { Debug.LogException(e, this); }
 
         PlaySFX(deathSFX);
 
-        if (goldenDiscFragmentPrefab != null)
-        {
-            // sobe um pouco: o boss cai no chão e o fragmento não pode nascer enterrado
-            Vector3 dropPos = transform.position + Vector3.up * 1.0f;
-            GameObject frag = Instantiate(goldenDiscFragmentPrefab, dropPos, Quaternion.identity);
-            if (!frag.activeSelf) frag.SetActive(true);
-            Log("Fragmento do Disco Dourado criado em " + dropPos);
-        }
-        else
+        StartCoroutine(DieSequence());
+    }
+
+    private void DropGoldenDiscFragment()
+    {
+        if (goldenDiscFragmentPrefab == null)
         {
             Debug.LogError("[BossDonna] 'Golden Disc Fragment Prefab' está VAZIO no Inspector: o disco dourado não pode cair. Arraste o prefab do fragmento para esse campo.", this);
+            return;
         }
 
-        StartCoroutine(DieSequence());
+        // sobe um pouco: o boss cai no chão e o fragmento não pode nascer enterrado
+        Vector3 dropPos = transform.position + Vector3.up * 1.0f;
+        GameObject frag = Instantiate(goldenDiscFragmentPrefab, dropPos, Quaternion.identity);
+        if (frag != null && !frag.activeSelf) frag.SetActive(true);
+        Log("Fragmento do Disco Dourado criado: '" + (frag != null ? frag.name : "?") + "' em " + dropPos);
     }
 
     private IEnumerator DieSequence()
