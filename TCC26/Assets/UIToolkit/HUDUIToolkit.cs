@@ -44,6 +44,11 @@ public class HUDUIToolkit : MonoBehaviour
     private int lastActiveDot = -1;
     private bool microphoneActive = false;
 
+    // Fontes às quais a HUD está ligada agora (ligação tardia e automática: ver BindSources)
+    private PlayerController boundPlayer;
+    private GameManager boundGameManager;
+    private bool warnedMissingElements = false;
+
     // =========================================================
     // AWAKE
     // =========================================================
@@ -65,78 +70,14 @@ public class HUDUIToolkit : MonoBehaviour
 
     private void OnEnable()
     {
-        var root = GetComponent<UIDocument>().rootVisualElement;
+        QueryElements();
 
         // -----------------------------------------------------
-        // REFERÊNCIAS DO HUD
+        // EVENTOS DO PLAYER E DO GAMEMANAGER
+        // (ligação tardia: se o Player/GameManager ainda não existem agora, o Update liga assim que aparecerem)
         // -----------------------------------------------------
 
-        healthBarFill = root.Q<VisualElement>("health-bar-fill");
-        healthText = root.Q<Label>("health-text");
-        vinylCount = root.Q<Label>("vinyl-count");
-
-        microphoneRow = root.Q<VisualElement>("microphone-row");
-        microphoneIcon = root.Q<VisualElement>("microphone-icon");
-
-        // -----------------------------------------------------
-        // FRAGMENTOS
-        // -----------------------------------------------------
-
-        fragmentSlots.Clear();
-
-        for (int i = 0; i < 4; i++)
-        {
-            var slot = root.Q<VisualElement>($"fragment-{i}");
-
-            if (slot != null)
-                fragmentSlots.Add(slot);
-        }
-
-        // -----------------------------------------------------
-        // BEAT DOTS
-        // -----------------------------------------------------
-
-        beatDots.Clear();
-
-        for (int i = 0; i < 4; i++)
-        {
-            var dot = root.Q<VisualElement>($"beat-dot-{i}");
-
-            if (dot != null)
-                beatDots.Add(dot);
-        }
-
-        lastActiveDot = -1;
-
-        // -----------------------------------------------------
-        // MICROFONE - SPRITE
-        // -----------------------------------------------------
-
-        if (microphoneSprite != null && microphoneIcon != null)
-        {
-            microphoneIcon.style.backgroundImage =
-                new StyleBackground(microphoneSprite);
-        }
-
-        // -----------------------------------------------------
-        // EVENTOS DO PLAYER
-        // -----------------------------------------------------
-
-        if (PlayerController.Instance != null)
-        {
-            PlayerController.Instance.OnHealthChanged += UpdateHealth;
-            PlayerController.Instance.OnPlayerRevived += OnMicrophoneUsed;
-        }
-
-        // -----------------------------------------------------
-        // EVENTOS DO GAMEMANAGER
-        // -----------------------------------------------------
-
-        if (GameManager.Instance != null)
-        {
-            GameManager.Instance.OnVinylCountChanged += UpdateVinyls;
-            GameManager.Instance.OnFragmentCollected += UpdateFragments;
-        }
+        BindSources();
 
         // =====================================================
         // RELÓGIOS RÍTMICOS
@@ -155,16 +96,116 @@ public class HUDUIToolkit : MonoBehaviour
         // ESTADO INICIAL DO HUD
         // -----------------------------------------------------
 
-        UpdateHealth(
-            PlayerController.Instance?.TotalMaxHP ?? 100,
-            PlayerController.Instance?.TotalMaxHP ?? 100
-        );
-
-        UpdateVinyls(GameManager.Instance?.GetVinyls() ?? 0);
-
-        UpdateFragments(GameManager.Instance?.FragmentsCollected ?? 0);
-
         SetMicrophoneVisible(false);
+    }
+
+    // =========================================================
+    // CONSULTA DOS ELEMENTOS DO UXML
+    // =========================================================
+
+    private void QueryElements()
+    {
+        var root = GetComponent<UIDocument>().rootVisualElement;
+        if (root == null) return;
+
+        healthBarFill = root.Q<VisualElement>("health-bar-fill");
+        healthText = root.Q<Label>("health-text");
+        vinylCount = root.Q<Label>("vinyl-count");
+
+        microphoneRow = root.Q<VisualElement>("microphone-row");
+        microphoneIcon = root.Q<VisualElement>("microphone-icon");
+
+        fragmentSlots.Clear();
+        for (int i = 0; i < 4; i++)
+        {
+            var slot = root.Q<VisualElement>($"fragment-{i}");
+            if (slot != null)
+                fragmentSlots.Add(slot);
+        }
+
+        beatDots.Clear();
+        for (int i = 0; i < 4; i++)
+        {
+            var dot = root.Q<VisualElement>($"beat-dot-{i}");
+            if (dot != null)
+                beatDots.Add(dot);
+        }
+
+        lastActiveDot = -1;
+
+        if (microphoneSprite != null && microphoneIcon != null)
+            microphoneIcon.style.backgroundImage = new StyleBackground(microphoneSprite);
+
+        if (healthBarFill == null && !warnedMissingElements)
+        {
+            warnedMissingElements = true;
+            Debug.LogWarning("[HUDUIToolkit] Elemento 'health-bar-fill' não encontrado no UXML: a barra de vida não vai atualizar. Confira o nome no UI Builder e o 'Source Asset' do UIDocument.", this);
+        }
+    }
+
+    // =========================================================
+    // LIGAÇÃO TARDIA AO PLAYER E AO GAMEMANAGER
+    // =========================================================
+
+    private void Update()
+    {
+        // Se o Player/GameManager nasceram depois da HUD (ou foram trocados ao recarregar a cena), liga agora.
+        if (PlayerController.Instance != boundPlayer || GameManager.Instance != boundGameManager)
+            BindSources();
+
+        // Se o UXML ainda não estava pronto no OnEnable, tenta de novo.
+        if (healthBarFill == null)
+            QueryElements();
+    }
+
+    private void BindSources()
+    {
+        UnbindSources();
+
+        boundPlayer = PlayerController.Instance;
+        boundGameManager = GameManager.Instance;
+
+        if (boundPlayer != null)
+        {
+            boundPlayer.OnHealthChanged += UpdateHealth;
+            boundPlayer.OnPlayerRevived += OnMicrophoneUsed;
+            UpdateHealth(boundPlayer.CurrentHP, boundPlayer.TotalMaxHP);
+        }
+        else
+        {
+            UpdateHealth(100, 100);
+        }
+
+        if (boundGameManager != null)
+        {
+            boundGameManager.OnVinylCountChanged += UpdateVinyls;
+            boundGameManager.OnFragmentCollected += UpdateFragments;
+            UpdateVinyls(boundGameManager.GetVinyls());
+            UpdateFragments(boundGameManager.FragmentsCollected);
+        }
+        else
+        {
+            UpdateVinyls(0);
+            UpdateFragments(0);
+        }
+    }
+
+    private void UnbindSources()
+    {
+        if (boundPlayer != null)
+        {
+            boundPlayer.OnHealthChanged -= UpdateHealth;
+            boundPlayer.OnPlayerRevived -= OnMicrophoneUsed;
+        }
+
+        if (boundGameManager != null)
+        {
+            boundGameManager.OnVinylCountChanged -= UpdateVinyls;
+            boundGameManager.OnFragmentCollected -= UpdateFragments;
+        }
+
+        boundPlayer = null;
+        boundGameManager = null;
     }
 
     // =========================================================
@@ -173,25 +214,7 @@ public class HUDUIToolkit : MonoBehaviour
 
     private void OnDisable()
     {
-        // -----------------------------------------------------
-        // PLAYER
-        // -----------------------------------------------------
-
-        if (PlayerController.Instance != null)
-        {
-            PlayerController.Instance.OnHealthChanged -= UpdateHealth;
-            PlayerController.Instance.OnPlayerRevived -= OnMicrophoneUsed;
-        }
-
-        // -----------------------------------------------------
-        // GAMEMANAGER
-        // -----------------------------------------------------
-
-        if (GameManager.Instance != null)
-        {
-            GameManager.Instance.OnVinylCountChanged -= UpdateVinyls;
-            GameManager.Instance.OnFragmentCollected -= UpdateFragments;
-        }
+        UnbindSources();
 
         // -----------------------------------------------------
         // RELÓGIOS RÍTMICOS
