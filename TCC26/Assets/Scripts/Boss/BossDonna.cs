@@ -8,7 +8,7 @@ public class BossDonna : MonoBehaviour, IDamageable
 
     // ── STATS ─────────────────────────────────────────────────────
     [Header("Stats")]
-    [SerializeField] private int maxHP             = 300;
+    [SerializeField] private int maxHP = 300;
     [SerializeField] private int phase2HPThreshold = 150;
 
     // ── MÚSICA / RITMO ────────────────────────────────────────────
@@ -21,8 +21,8 @@ public class BossDonna : MonoBehaviour, IDamageable
     [Tooltip("Deixe vazio: o script acha o DNRig no filho 'Visual'.")]
     [SerializeField] private DNRig rig;
     [Tooltip("Batidas de preparação antes de soltar o patins. Os patins saem 0.25 batida depois: 0.75 = saem EXATAMENTE na batida seguinte ao ataque.")]
-    [SerializeField] private float skateWindBeats    = 0.75f;
-    [SerializeField] private float skateThrowBeats   = 1f;
+    [SerializeField] private float skateWindBeats = 0.75f;
+    [SerializeField] private float skateThrowBeats = 1f;
     [SerializeField] private float skateRecoverBeats = 1f;
     [Tooltip("Segundos até o boss sumir depois de morrer (ela fica deitada no chão nesse tempo).")]
     [SerializeField] private float destroyDelay = 3f;
@@ -47,18 +47,20 @@ public class BossDonna : MonoBehaviour, IDamageable
     // ── PROJÉTEIS ─────────────────────────────────────────────────
     [Header("Projéteis")]
     [SerializeField] private GameObject skateProjectilePrefab;
-    [SerializeField] private int        skateDamage     = 15;
-    [SerializeField] private float      skateSpeed      = 6f;
-    [SerializeField] private Transform  skateSpawnPoint;
+    [SerializeField] private int skateDamage = 15;
+    [SerializeField] private float skateSpeed = 6f;
+    [SerializeField] private Transform skateSpawnPoint;
 
     // ── DROPS DE CURA ─────────────────────────────────────────────
     [Header("Drops de Cura")]
     [SerializeField] private GameObject musicNoteHealPrefab;
-    [SerializeField] private int        maxHealDrops = 2;
+    [SerializeField] private int maxHealDrops = 2;
 
     // ── RECOMPENSA ────────────────────────────────────────────────
     [Header("Fragmento")]
     [SerializeField] private GameObject goldenDiscFragmentPrefab;
+    [Tooltip("Número da fase que este fragmento libera (Donna = Fase 1 -> 1). Vale mais que o 'Phase Index' salvo no prefab.")]
+    [SerializeField] private int fragmentPhaseIndex = 1;
 
     // ── EFEITOS ───────────────────────────────────────────────────
     [Header("Efeitos")]
@@ -77,45 +79,45 @@ public class BossDonna : MonoBehaviour, IDamageable
 
     // ── DAMAGE FLASH ──────────────────────────────────────────────
     [Header("Damage Flash")]
-    [SerializeField] private Color flashColor    = new Color(1f, 0.2f, 0.2f);
+    [SerializeField] private Color flashColor = new Color(1f, 0.2f, 0.2f);
     [SerializeField] private float flashDuration = 0.12f;
 
     // ── ESTADO ───────────────────────────────────────────────────
-    private int  currentHP;
+    private int currentHP;
     private bool isDead;
     private bool isPhase2;
     private bool isBossActive = false;
-    private bool introDone    = false;   // ataques só começam depois da Intro
+    private bool introDone = false;   // ataques só começam depois da Intro
     private bool isPhaseChanging = false; // sem ataques durante a animação de mudança de fase
-    private int  healDropCount = 0;
-    private int  attackPattern = 0;
-    private bool isHurt        = false;
-    private bool isFlashing    = false;
+    private int healDropCount = 0;
+    private int attackPattern = 0;
+    private bool isHurt = false;
+    private bool isFlashing = false;
     private Coroutine hurtCoroutine;
 
     // ── RELÓGIO DE BATIDAS DO RIG ────────────────────────────────
     // O DNRig mede tudo em BATIDAS. Aqui o relógio anda sozinho no BPM da fase e é "puxado" para a batida
     // real a cada evento do RhythmManager (assim a dança fica colada na música sem depender da API dele).
     private double beatPos;
-    private bool   clockRunning;
+    private bool clockRunning;
 
     // ── COMPONENTES ───────────────────────────────────────────────
-    private AudioSource      audioSource;
+    private AudioSource audioSource;
     private SpriteRenderer[] bodyParts;
-    private Color[]          originalColors;
-    private Transform        player;
+    private Color[] originalColors;
+    private Transform player;
 
     // ── EVENTS ───────────────────────────────────────────────────
     public System.Action<int, int> OnHealthChanged;
-    public System.Action           OnBossDefeated;
+    public System.Action OnBossDefeated;
 
-    private float CurrentBpm   { get { return isPhase2 ? phase2Bpm : phase1Bpm; } }
-    private float BeatSeconds  { get { return 60f / Mathf.Max(1f, CurrentBpm); } }
+    private float CurrentBpm { get { return isPhase2 ? phase2Bpm : phase1Bpm; } }
+    private float BeatSeconds { get { return 60f / Mathf.Max(1f, CurrentBpm); } }
 
     void Awake()
     {
         audioSource = GetComponent<AudioSource>();
-        currentHP   = maxHP;
+        currentHP = maxHP;
 
         // OBS: "obj?.Metodo()" NÃO funciona com objetos da Unity (um componente que não existe é um "null falso"
         // e o ?. chama o método mesmo assim => MissingComponentException). Por isso tudo aqui usa "if (x != null)".
@@ -125,7 +127,7 @@ public class BossDonna : MonoBehaviour, IDamageable
         else
             rig.SkateReleased += OnSkateReleased;
 
-        bodyParts      = GetComponentsInChildren<SpriteRenderer>(true);
+        bodyParts = GetComponentsInChildren<SpriteRenderer>(true);
         originalColors = new Color[bodyParts.Length];
         for (int i = 0; i < bodyParts.Length; i++)
         {
@@ -187,7 +189,7 @@ public class BossDonna : MonoBehaviour, IDamageable
         BoxCollider2D box = gameObject.AddComponent<BoxCollider2D>();
         box.isTrigger = autoColliderIsTrigger;
         box.offset = (Vector2)transform.InverseTransformPoint(b.center);
-        box.size   = new Vector2(b.size.x * 0.8f / Mathf.Max(0.01f, Mathf.Abs(ls.x)), b.size.y / Mathf.Max(0.01f, Mathf.Abs(ls.y)));
+        box.size = new Vector2(b.size.x * 0.8f / Mathf.Max(0.01f, Mathf.Abs(ls.x)), b.size.y / Mathf.Max(0.01f, Mathf.Abs(ls.y)));
         Log("Nenhum Collider2D encontrado: criei um BoxCollider2D automático (offset=" + box.offset + ", size=" + box.size + ", trigger=" + box.isTrigger + ").");
     }
 
@@ -220,7 +222,7 @@ public class BossDonna : MonoBehaviour, IDamageable
             beatPos += Time.deltaTime * CurrentBpm / 60.0;
     }
 
-    void OnEnable()  { RhythmManager.OnBeatNumberStatic += OnBeat; }
+    void OnEnable() { RhythmManager.OnBeatNumberStatic += OnBeat; }
     void OnDisable() { RhythmManager.OnBeatNumberStatic -= OnBeat; }
 
     void OnDestroy()
@@ -351,9 +353,9 @@ public class BossDonna : MonoBehaviour, IDamageable
             player = PlayerController.Instance.transform;
 
         Vector3 spawnPos;
-        if (skateSpawnPoint != null)  spawnPos = skateSpawnPoint.position;
-        else if (rig != null)         spawnPos = rig.SkateSpawn.position;
-        else                          spawnPos = transform.position + Vector3.left;
+        if (skateSpawnPoint != null) spawnPos = skateSpawnPoint.position;
+        else if (rig != null) spawnPos = rig.SkateSpawn.position;
+        else spawnPos = transform.position + Vector3.left;
 
         // Direção dos patins. Padrão (Frente): para o lado em que a Donna está virada = o lado do SkateSpawn em relação ao boss.
         // Assim os patins SEMPRE saem pela frente dela e andam para longe do corpo, qualquer que seja o lado do player.
@@ -533,6 +535,12 @@ public class BossDonna : MonoBehaviour, IDamageable
         Vector3 dropPos = transform.position + Vector3.up * 1.0f;
         GameObject frag = Instantiate(goldenDiscFragmentPrefab, dropPos, Quaternion.identity);
         if (frag != null && !frag.activeSelf) frag.SetActive(true);
+
+        CollectibleDiscFragment collectible = frag != null ? frag.GetComponentInChildren<CollectibleDiscFragment>() : null;
+        if (collectible != null)
+            collectible.SetPhaseIndex(fragmentPhaseIndex);
+        else
+            Debug.LogWarning("[BossDonna] O prefab do fragmento não tem o script CollectibleDiscFragment.", this);
         Log("Fragmento do Disco Dourado criado: '" + (frag != null ? frag.name : "?") + "' em " + dropPos);
     }
 

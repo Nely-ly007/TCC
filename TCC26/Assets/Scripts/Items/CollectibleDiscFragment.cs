@@ -39,6 +39,22 @@ public class CollectibleDiscFragment : MonoBehaviour
     private void Awake()
     {
         EnsureTriggerCollider();
+        ValidatePhaseIndex();
+    }
+
+    /// <summary>Quem cria o fragmento (ex.: BossDonna) define a fase. Vale mais que o valor salvo no prefab.</summary>
+    public void SetPhaseIndex(int index)
+    {
+        phaseIndex = index;
+        Log("Fase do fragmento definida por código: " + phaseIndex);
+    }
+
+    // phaseIndex 0 (ou negativo) não registra nada no GameManager: a HUD não acende e a próxima fase não abre.
+    private void ValidatePhaseIndex()
+    {
+        if (phaseIndex >= 1) return;
+        Debug.LogWarning("[CollectibleDiscFragment] 'Phase Index' está " + phaseIndex + " no prefab. O mínimo é 1 (Fase 1). Usando 1 - corrija o valor no Inspector do prefab.", this);
+        phaseIndex = 1;
     }
 
     private void Start()
