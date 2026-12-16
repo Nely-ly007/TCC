@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 794751039448050459}
   - component: {fileID: 1214835050311754198}
   - component: {fileID: 655321710033561278}
+  - component: {fileID: 531378931602093177}
   m_Layer: 0
   m_Name: CollectibleMusicNote
   m_TagString: Untagged
@@ -173,3 +174,17 @@ MonoBehaviour:
   healAmount: 15
   collectSFX: {fileID: 0}
   floatSpeed: 0.5
+--- !u!114 &531378931602093177
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 479412998634899909}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc8acec8609ac0a4d9f88b83e67e7f3f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PopAdventure.MayhemTheatre.MTDamageSource
+  damage: 10
+  destroyOnHit: 0

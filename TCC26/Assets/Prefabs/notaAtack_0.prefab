@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 7598400145235812688}
   - component: {fileID: 6985676346364145735}
   - component: {fileID: 2059516432029484493}
+  - component: {fileID: 185454148299023434}
   m_Layer: 0
   m_Name: notaAtack_0
   m_TagString: Untagged
@@ -196,5 +197,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 90c1ab6b24d2a0b4381c7adf812be680, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PopAdventure.Fase3.GGProjectileRelay
+  damage: 10
+  destroyOnHit: 0
+--- !u!114 &185454148299023434
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4933821102775095242}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc8acec8609ac0a4d9f88b83e67e7f3f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PopAdventure.MayhemTheatre.MTDamageSource
   damage: 10
   destroyOnHit: 0

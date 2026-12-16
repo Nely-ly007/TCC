@@ -39,6 +39,7 @@ namespace PopAdventure.MayhemTheatre.EditorTools
         }
 
         static GameObject vinylPrefab;
+        static GameObject notePrefab;
         static int missingSprites;
 
         // ================================================================== menus
@@ -47,6 +48,8 @@ namespace PopAdventure.MayhemTheatre.EditorTools
         public static void Build()
         {
             if (!MTAssetSetup.Run(false)) return;
+            MTTagSetup.EnsureAll();
+            MTPickupPrefabs.EnsureAll();
 
             GameObject old = FindRoot();
             if (old != null)
@@ -58,7 +61,9 @@ namespace PopAdventure.MayhemTheatre.EditorTools
             }
 
             missingSprites = 0;
-            vinylPrefab = FindUserPrefab(new[] { "vinyl", "vinil", "vinis" }, new[] { "player", "toca", "turntable", "tocadisco" });
+            // Vinil/nota: SEMPRE os prefabs próprios (MT_Vinyl / MT_HealNote). Nunca "adota" prefab do seu projeto por nome.
+            vinylPrefab = MTPickupPrefabs.Vinyl();
+            notePrefab = MTPickupPrefabs.HealNote();
 
             GameObject root = new GameObject(RootName);
             Undo.RegisterCreatedObjectUndo(root, "Criar Fase 4 (Mayhem Theatre)");
@@ -86,6 +91,7 @@ namespace PopAdventure.MayhemTheatre.EditorTools
             BuildArena(secs[4], lc);
 
             for (int i = 0; i < 5; i++) FillSection(secs[i]);
+            for (int i = 0; i < 5; i++) ApplyTags(secs[i]);
 
             BuildBoundaries(root.transform);
             BuildCameraBounds(root.transform);
@@ -542,7 +548,9 @@ namespace PopAdventure.MayhemTheatre.EditorTools
             boss.arenaLeftX = 177f;
             boss.arenaRightX = 211f;
             boss.floorY = 0f;
-            boss.bossPrefab = MakeBossPlaceholderPrefab();
+            GameObject ladyPrefab = MTBossRigBuilder.EnsurePrefab(false);   // visual + rig da Lady in Red (nunca sobrescreve)
+            if (ladyPrefab != null) { boss.bossPrefab = ladyPrefab; boss.spriteFacesRight = false; }
+            else boss.bossPrefab = MakeBossPlaceholderPrefab();
             boss.placeholderSprite = MTAssetSetup.LoadSprite("boss", "mt_puppeteer_master");
             boss.handSprite = MTAssetSetup.LoadSprite("hazards", "mt_hand_emerge");
             boss.maskSprite = MTAssetSetup.LoadSprite("boss", "mt_mask_halfface");
@@ -814,25 +822,20 @@ namespace PopAdventure.MayhemTheatre.EditorTools
 
         static void Vinyl(Sec s, float x, float y)
         {
-            GameObject go;
-            if (vinylPrefab != null)
-            {
-                go = (GameObject)PrefabUtility.InstantiatePrefab(vinylPrefab, s.pickups);
-                go.transform.position = new Vector3(x, y, 0f);
-                return;
-            }
             Sprite sp = MTAssetSetup.LoadSprite("collectibles", "mt_vinyl_bw");
-            go = MTPickupFactory.Create(MTPickup.PickupKind.Vinyl, new Vector3(x, y, 0f), null, sp, Color.white, 0.8f);
+            GameObject go = MTPickupFactory.Create(MTPickup.PickupKind.Vinyl, new Vector3(x, y, 0f), vinylPrefab, sp, Color.white, 0.8f);
             go.name = "Vinyl";
             go.transform.SetParent(s.pickups, true);
+            go.transform.position = new Vector3(x, y, 0f);
         }
 
         static void Note(Sec s, float x, float y)
         {
             Sprite sp = MTAssetSetup.LoadSprite("collectibles", "mt_note_heal");
-            GameObject go = MTPickupFactory.Create(MTPickup.PickupKind.Note, new Vector3(x, y, 0f), null, sp, Color.white, 0.7f);
+            GameObject go = MTPickupFactory.Create(MTPickup.PickupKind.Note, new Vector3(x, y, 0f), notePrefab, sp, Color.white, 0.7f);
             go.name = "HealNote";
             go.transform.SetParent(s.pickups, true);
+            go.transform.position = new Vector3(x, y, 0f);
         }
 
         static void Checkpoint(Sec s, string name, float x, MTMoment m)
@@ -891,44 +894,21 @@ namespace PopAdventure.MayhemTheatre.EditorTools
             return created;
         }
 
-        static GameObject FindUserPrefab(string[] include, string[] exclude)
-        {
-            string[] guids = AssetDatabase.FindAssets("t:Prefab");
-            for (int i = 0; i < guids.Length; i++)
-            {
-                string path = AssetDatabase.GUIDToAssetPath(guids[i]);
-                if (path.StartsWith(MTPaths.Root)) continue;
-                string n = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
-
-                bool bad = false;
-                for (int k = 0; k < exclude.Length; k++) if (n.Contains(exclude[k])) bad = true;
-                if (bad) continue;
-
-                bool ok = false;
-                for (int k = 0; k < include.Length; k++) if (n.Contains(include[k])) ok = true;
-                if (!ok) continue;
-
-                GameObject g = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-                if (g != null && g.GetComponentInChildren<Collider2D>() != null)
-                {
-                    Debug.Log("[Mayhem Theatre] Vinil: usando o seu prefab '" + path + "'.");
-                    return g;
-                }
-            }
-            return null;
-        }
-
         // ================================================================== utilidades
 
         static void TryGround(GameObject go)
         {
-            int layer = LayerMask.NameToLayer("Ground");
-            if (layer >= 0) go.layer = layer;
-            string[] tags = InternalEditorUtility.tags;
-            for (int i = 0; i < tags.Length; i++)
-            {
-                if (tags[i] == "Ground") { go.tag = "Ground"; break; }
-            }
+            MTTags.Apply(go, MTRole.Ground, false);
+        }
+
+        /// <summary>Tag/Layer em tudo: chão e plataformas (Ground), plataformas dinâmicas, hazards e pickups.</summary>
+        static void ApplyTags(Sec s)
+        {
+            MTTags.Apply(s.ground.gameObject, MTRole.Ground, false);
+            MTTags.Apply(s.plat.gameObject, MTRole.Platform, false);
+            if (s.dyn != null) MTTags.Apply(s.dyn.gameObject, MTRole.Platform, true);
+            if (s.hazards != null) MTTags.Apply(s.hazards.gameObject, MTRole.Hazard, true);
+            if (s.pickups != null) MTTags.Apply(s.pickups.gameObject, MTRole.Pickup, true);
         }
 
         static GameObject FindRoot()
@@ -959,7 +939,7 @@ namespace PopAdventure.MayhemTheatre.EditorTools
             l.Add(" 1) MTMusicDirector (em Managers): arraste os 5 AudioClips e ajuste o BPM de cada momento ao BPM do clip.");
             l.Add(" 2) MTBossController: troque 'Boss Prefab' pelo SEU prefab da Lady in Red.");
             l.Add(" 3) Cada seção (MTSectionSkin): arraste Tiles das suas Tile Palettes e clique em 'Reaplicar tiles desta seção'.");
-            l.Add(" 4) Player: componente MT Player Hook (onDamaged / onDied) e MTDamageSource no prefab do projétil.");
+            l.Add(" 4) Player/projétil: rode POP ADVENTURE > Mayhem Theatre > Tags, Layers e Player (adiciona MT Player Hook e MT Damage Source).");
             l.Add(" 5) Câmera: use o objeto CameraBounds como Bounding Shape do Confiner 2D.");
             l.Add(" 6) MTLevelController: ligue onLevelComplete ao seu GameManager / SceneController.");
             if (missingSprites > 0) l.Add("AVISO: " + missingSprites + " sprite(s) não encontrados — rode o menu 1 e confira a pasta Sprites.");

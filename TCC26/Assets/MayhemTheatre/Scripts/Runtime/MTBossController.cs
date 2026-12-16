@@ -131,8 +131,11 @@ namespace PopAdventure.MayhemTheatre
 
         int tick;
         int lastBeatInBar = -1;
-        int lastHitId;
-        float lastHitTime = -10f;
+        readonly MTHitGate gate = new MTHitGate();
+        IMTAnimSink sink;
+        Collider2D hurtCollider;
+        float scanTimer;
+        static readonly Collider2D[] scanBuf = new Collider2D[24];
         float flashUntil;
         Color flashColor = Color.white;
         bool wasFlashing;
@@ -277,15 +280,33 @@ namespace PopAdventure.MayhemTheatre
             }
             if (!entered) return;
 
-            int id = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(other.attachedRigidbody != null ? (UnityEngine.Object)other.attachedRigidbody : other);
-            if (id == lastHitId && Time.time - lastHitTime < 0.15f) return;
-
             float dmg;
             if (MTDamage.TryReadPlayerShot(other, out dmg))
             {
-                lastHitId = id;
-                lastHitTime = Time.time;
+                if (!gate.Allow(MTHitGate.IdOf(other))) return;
                 TakeDamage(dmg, other.transform.position);
+            }
+        }
+
+        // compatibilidade: o SEU projétil pode chamar um destes (SendMessage / UnityEvent)
+        public void ReceiveDamage(float amount) { TakeDamage(amount, center); }
+
+        /// <summary>Varre a área do corpo todo frame de física: o tiro acerta mesmo que a Layer Collision Matrix ignore a layer do boss.</summary>
+        void FixedUpdate()
+        {
+            if (body == null || state != BossState.Fighting || hurtCollider == null) return;
+            scanTimer -= Time.fixedDeltaTime;
+            if (scanTimer > 0f) return;
+            scanTimer = 0.02f;
+            Bounds b = hurtCollider.bounds;
+            ContactFilter2D f = new ContactFilter2D();
+            f.useTriggers = true;
+            int n = Physics2D.OverlapBox(b.center, new Vector2(b.size.x + 0.3f, b.size.y + 0.3f), 0f, f, scanBuf);
+            for (int i = 0; i < n; i++)
+            {
+                Collider2D c = scanBuf[i];
+                if (c == null || c.transform.IsChildOf(body)) continue;
+                HandleContact(c, true);
             }
         }
 
@@ -424,6 +445,13 @@ namespace PopAdventure.MayhemTheatre
             bodyBase = new Color[bodyRenderers.Length];
             for (int i = 0; i < bodyRenderers.Length; i++) bodyBase[i] = bodyRenderers[i].color;
 
+            sink = MTUtil.FindSink(go);
+            hurtCollider = null;
+            Collider2D[] cols = go.GetComponentsInChildren<Collider2D>();
+            for (int i = 0; i < cols.Length && hurtCollider == null; i++) if (cols[i].isTrigger) hurtCollider = cols[i];
+            if (hurtCollider == null && cols.Length > 0) hurtCollider = cols[0];
+            MTTags.Apply(go, MTRole.Boss, true);
+
             CacheAnimator();
             SetInt(pForm, 1);
             ApplyFormVisuals(1);
@@ -457,6 +485,7 @@ namespace PopAdventure.MayhemTheatre
 
         void Trig(string n)
         {
+            if (sink != null && !string.IsNullOrEmpty(n)) sink.AnimTrigger(n);
             AnimatorControllerParameterType t;
             if (anim != null && !string.IsNullOrEmpty(n) && animParams.TryGetValue(n, out t) && t == AnimatorControllerParameterType.Trigger)
                 anim.SetTrigger(n);
@@ -464,6 +493,7 @@ namespace PopAdventure.MayhemTheatre
 
         void SetInt(string n, int v)
         {
+            if (sink != null && !string.IsNullOrEmpty(n)) sink.AnimInt(n, v);
             AnimatorControllerParameterType t;
             if (anim != null && !string.IsNullOrEmpty(n) && animParams.TryGetValue(n, out t) && t == AnimatorControllerParameterType.Int)
                 anim.SetInteger(n, v);
@@ -471,6 +501,7 @@ namespace PopAdventure.MayhemTheatre
 
         void SetBool(string n, bool v)
         {
+            if (sink != null && !string.IsNullOrEmpty(n)) sink.AnimBool(n, v);
             AnimatorControllerParameterType t;
             if (anim != null && !string.IsNullOrEmpty(n) && animParams.TryGetValue(n, out t) && t == AnimatorControllerParameterType.Bool)
                 anim.SetBool(n, v);
@@ -531,7 +562,7 @@ namespace PopAdventure.MayhemTheatre
             }
 
             bool f = Time.time < flashUntil;
-            if (f || wasFlashing)
+            if (sink == null && (f || wasFlashing))
             {
                 for (int i = 0; i < bodyRenderers.Length; i++)
                 {

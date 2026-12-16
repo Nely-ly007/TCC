@@ -1,0 +1,242 @@
+{
+ "items": [
+  {
+   "path": "boss_ladyinred/lir_cape1.png",
+   "ppu": 200.0,
+   "px": 0.42121,
+   "py": 0.81982,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_cape1_w.png",
+   "ppu": 200.0,
+   "px": 0.42121,
+   "py": 0.81982,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_cape2.png",
+   "ppu": 200.0,
+   "px": 0.35817,
+   "py": 0.86477,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_cape2_w.png",
+   "ppu": 200.0,
+   "px": 0.35817,
+   "py": 0.86477,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_cape3.png",
+   "ppu": 200.0,
+   "px": 0.30695,
+   "py": 0.8355,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_cape3_w.png",
+   "ppu": 200.0,
+   "px": 0.30695,
+   "py": 0.8355,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_skirt.png",
+   "ppu": 200.0,
+   "px": 0.67578,
+   "py": 0.87766,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_skirt_w.png",
+   "ppu": 200.0,
+   "px": 0.67578,
+   "py": 0.87766,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_thighl.png",
+   "ppu": 200.0,
+   "px": 0.5241,
+   "py": 0.88942,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_thighl_w.png",
+   "ppu": 200.0,
+   "px": 0.5241,
+   "py": 0.88942,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_calfl.png",
+   "ppu": 200.0,
+   "px": 0.80556,
+   "py": 0.98319,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_calfl_w.png",
+   "ppu": 200.0,
+   "px": 0.80556,
+   "py": 0.98319,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_thighr.png",
+   "ppu": 200.0,
+   "px": 0.38889,
+   "py": 0.89737,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_thighr_w.png",
+   "ppu": 200.0,
+   "px": 0.38889,
+   "py": 0.89737,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_calfr.png",
+   "ppu": 200.0,
+   "px": 0.07895,
+   "py": 0.9723,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_calfr_w.png",
+   "ppu": 200.0,
+   "px": 0.07895,
+   "py": 0.9723,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_torso.png",
+   "ppu": 200.0,
+   "px": 0.23611,
+   "py": 0.13462,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_torso_w.png",
+   "ppu": 200.0,
+   "px": 0.23611,
+   "py": 0.13462,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_head.png",
+   "ppu": 200.0,
+   "px": 0.43974,
+   "py": 0.48582,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_head_w.png",
+   "ppu": 200.0,
+   "px": 0.43974,
+   "py": 0.48582,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_hairlow.png",
+   "ppu": 200.0,
+   "px": 0.47018,
+   "py": 0.96694,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_hairlow_w.png",
+   "ppu": 200.0,
+   "px": 0.47018,
+   "py": 0.96694,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_arml_upper.png",
+   "ppu": 200.0,
+   "px": 0.60584,
+   "py": 0.63423,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_arml_upper_w.png",
+   "ppu": 200.0,
+   "px": 0.60584,
+   "py": 0.63423,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_arml_fore.png",
+   "ppu": 200.0,
+   "px": 0.675,
+   "py": 0.11278,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_arml_fore_w.png",
+   "ppu": 200.0,
+   "px": 0.675,
+   "py": 0.11278,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_arml_hand.png",
+   "ppu": 200.0,
+   "px": 0.32877,
+   "py": 0.09483,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_arml_hand_w.png",
+   "ppu": 200.0,
+   "px": 0.32877,
+   "py": 0.09483,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_armr_upper.png",
+   "ppu": 200.0,
+   "px": 0.23438,
+   "py": 0.77987,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_armr_upper_w.png",
+   "ppu": 200.0,
+   "px": 0.23438,
+   "py": 0.77987,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_armr_fore.png",
+   "ppu": 200.0,
+   "px": 0.2381,
+   "py": 0.13934,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_armr_fore_w.png",
+   "ppu": 200.0,
+   "px": 0.2381,
+   "py": 0.13934,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_armr_hand.png",
+   "ppu": 200.0,
+   "px": 0.83186,
+   "py": 0.12,
+   "tile": false
+  },
+  {
+   "path": "boss_ladyinred/lir_armr_hand_w.png",
+   "ppu": 200.0,
+   "px": 0.83186,
+   "py": 0.12,
+   "tile": false
+  }
+ ]
+}

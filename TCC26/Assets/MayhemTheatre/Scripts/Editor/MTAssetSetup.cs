@@ -61,16 +61,27 @@ namespace PopAdventure.MayhemTheatre.EditorTools
 
         public static bool Run(bool verbose)
         {
-            TextAsset ta = AssetDatabase.LoadAssetAtPath<TextAsset>(MTPaths.Sprites + "/MT_SpriteManifest.json");
-            if (ta == null)
+            // Lê TODOS os manifestos (MT_SpriteManifest.json, MT_SpriteManifest_Boss.json, MT_SpriteManifest_Minions*.json ...)
+            string[] guids = AssetDatabase.FindAssets("MT_SpriteManifest", new[] { MTPaths.Sprites });
+            System.Collections.Generic.List<MTSpriteEntry> all = new System.Collections.Generic.List<MTSpriteEntry>();
+            for (int g = 0; g < guids.Length; g++)
+            {
+                string mp = AssetDatabase.GUIDToAssetPath(guids[g]);
+                if (!mp.EndsWith(".json")) continue;
+                TextAsset ta = AssetDatabase.LoadAssetAtPath<TextAsset>(mp);
+                if (ta == null) continue;
+                MTSpriteManifest m = JsonUtility.FromJson<MTSpriteManifest>(ta.text);
+                if (m != null && m.items != null) all.AddRange(m.items);
+            }
+            if (all.Count == 0)
             {
                 EditorUtility.DisplayDialog("Mayhem Theatre",
                     "Não achei " + MTPaths.Sprites + "/MT_SpriteManifest.json.\nColoque a pasta MayhemTheatre dentro de Assets/ (sem renomear).", "OK");
                 return false;
             }
 
-            MTSpriteManifest man = JsonUtility.FromJson<MTSpriteManifest>(ta.text);
-            if (man == null || man.items == null) return false;
+            MTSpriteManifest man = new MTSpriteManifest();
+            man.items = all.ToArray();
 
             int changed = 0;
             AssetDatabase.StartAssetEditing();

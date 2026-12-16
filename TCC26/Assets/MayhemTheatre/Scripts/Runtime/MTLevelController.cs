@@ -29,6 +29,11 @@ namespace PopAdventure.MayhemTheatre
         public UnityEvent onBossDefeated = new UnityEvent();
         [Tooltip("Disparado quando o fragmento do Disco Dourado é coletado. Ligue ao seu GameManager (fragmento) e SceneController (voltar ao Hub).")]
         public UnityEvent onLevelComplete = new UnityEvent();
+        [Tooltip("Disparado a cada vinil coletado (parâmetro = total coletado nesta fase). A ponte automática já chama o seu GameManager; use isto para HUD extra.")]
+        public UnityEvent<int> onVinylCollected = new UnityEvent<int>();
+        public UnityEvent onFragmentCollected = new UnityEvent();
+
+        public int VinylsCollected { get; private set; }
 
         Vector3 checkpointPos;
         MTMoment checkpointMoment;
@@ -93,6 +98,20 @@ namespace PopAdventure.MayhemTheatre
             if (MTMusicDirector.Instance != null) MTMusicDirector.Instance.PlayMoment(checkpointMoment, true);
             onPlayerRespawned.Invoke();
             respawning = false;
+        }
+
+        /// <summary>Chamado pelo MTPickup (vinil): soma, avisa o seu GameManager (ponte) e dispara o evento.</summary>
+        public void NotifyVinyl(int amount)
+        {
+            VinylsCollected += amount;
+            MTGameBridge.AddVinyls(amount);
+            onVinylCollected.Invoke(VinylsCollected);
+        }
+
+        public void NotifyFragment()
+        {
+            MTGameBridge.AddFragment();
+            onFragmentCollected.Invoke();
         }
 
         public void BossDefeated()

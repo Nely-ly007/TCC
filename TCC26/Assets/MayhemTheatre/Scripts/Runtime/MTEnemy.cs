@@ -40,6 +40,13 @@ namespace PopAdventure.MayhemTheatre
         public GameObject notePrefab;
         public Sprite noteSprite;
 
+        [Tooltip("Tempo da animação de morte antes de destruir o inimigo (só vale se o prefab tiver um rig IMTAnimSink).")]
+        public float deathSeconds = 0.7f;
+        [Header("Acerto (tiro do Player)")]
+        [Tooltip("Além dos eventos de física, varre a área do inimigo todo frame de física: o tiro acerta mesmo se a Layer Collision Matrix do seu projeto ignorar a layer do inimigo.")]
+        public bool scanForShots = true;
+        public Color hitTint = new Color(1f, 0.45f, 0.45f, 1f);
+
         public UnityEvent onDied = new UnityEvent();
 
         public bool IsDead { get; private set; }
@@ -60,8 +67,14 @@ namespace PopAdventure.MayhemTheatre
         float lungeDir;
         bool lunging;
         float nextFindPlayer;
-        int lastHitId;
-        float lastHitTime = -10f;
+        readonly MTHitGate gate = new MTHitGate();
+        IMTAnimSink sink;
+        Collider2D hurtTrigger;
+        float deadAt;
+        float scanTimer;
+        bool lastGrounded = true;
+        bool lastLunging;
+        static readonly Collider2D[] scanBuf = new Collider2D[16];
 
         static readonly RaycastHit2D[] hitBuf = new RaycastHit2D[8];
 
@@ -79,7 +92,9 @@ namespace PopAdventure.MayhemTheatre
 
             Health = maxHealth;
             homeY = transform.position.y;
+            sink = MTUtil.FindSink(gameObject);
             EnsureColliders();
+            MTTags.Apply(gameObject, MTRole.Enemy, true);
         }
 
         protected override void Start()
@@ -87,6 +102,7 @@ namespace PopAdventure.MayhemTheatre
             base.Start();
             FindPlayer();
             IgnorePlayerBody();
+            if (sink != null) sink.AnimTrigger("Spawn");
         }
 
         void FindPlayer()
@@ -126,12 +142,23 @@ namespace PopAdventure.MayhemTheatre
                 solid = cap;
             }
 
+            Transform existingHb = transform.Find("MT_Hurtbox");
+            if (existingHb != null)
+            {
+                hurtTrigger = existingHb.GetComponent<Collider2D>();
+                contact = existingHb.GetComponent<MTContactDamage>();
+                if (contact == null) contact = existingHb.gameObject.AddComponent<MTContactDamage>();
+                contact.damage = contactDamage;
+                return;
+            }
+
             GameObject hb = new GameObject("MT_Hurtbox");
             hb.transform.SetParent(transform, false);
             BoxCollider2D box = hb.AddComponent<BoxCollider2D>();
             box.isTrigger = true;
             box.size = new Vector2(Mathf.Max(0.4f, b.size.x / sx * 0.55f), Mathf.Max(0.6f, b.size.y / sy * 0.85f));
             box.offset = localCenter;
+            hurtTrigger = box;
             contact = hb.AddComponent<MTContactDamage>();
             contact.damage = contactDamage;
         }
@@ -167,7 +194,8 @@ namespace PopAdventure.MayhemTheatre
         {
             if (IsDead) return;
             if (player == null && Time.time > nextFindPlayer) { FindPlayer(); IgnorePlayerBody(); }
-            if (Time.time < knockUntil) return;
+            if (scanForShots) ScanShots();
+            if (Time.time < knockUntil) { PushAnim(); return; }
 
             Vector2 v = MTUtil.GetVelocity(rb);
             float dx = player != null ? player.position.x - transform.position.x : 0f;
@@ -213,27 +241,81 @@ namespace PopAdventure.MayhemTheatre
             }
 
             MTUtil.SetVelocity(rb, v);
+            PushAnim();
+        }
+
+        /// <summary>Repassa velocidade/estado ao rig procedural (se houver).</summary>
+        void PushAnim()
+        {
+            if (sink == null) return;
+            Vector2 v = MTUtil.GetVelocity(rb);
+            sink.AnimFloat("Speed", Mathf.Abs(v.x));
+            sink.AnimFloat("VelY", v.y);
+            bool grounded = kind == MTEnemyKind.Hoverer || IsGrounded();
+            if (grounded != lastGrounded) { sink.AnimBool("Grounded", grounded); lastGrounded = grounded; }
+            if (lunging != lastLunging) { sink.AnimBool("Lunging", lunging); lastLunging = lunging; }
+        }
+
+        bool IsGrounded()
+        {
+            if (solid == null) return true;
+            Bounds b = solid.bounds;
+            return Probe(new Vector2(b.center.x, b.min.y + 0.08f), Vector2.down, 0.2f);
         }
 
         void Update()
         {
-            if (IsDead) return;
+            if (IsDead)
+            {
+                UpdateDeathFade();
+                return;
+            }
 
-            // vira o sprite
+            // vira o sprite (espelha a RAIZ; o rig anima no espaço local)
             Vector3 s = transform.localScale;
             float mag = Mathf.Abs(s.x);
             float sign = (facing > 0f) == spriteFacesRight ? 1f : -1f;
             if (!Mathf.Approximately(s.x, mag * sign)) { s.x = mag * sign; transform.localScale = s; }
 
-            // flash de dano
+            // flash de dano (tinge de vermelho: branco não aparece em sprite branco)
             bool flashing = Time.time < flashUntil;
             for (int i = 0; i < renderers.Length; i++)
             {
                 if (renderers[i] == null) continue;
-                Color c = flashing ? Color.Lerp(baseColors[i], Color.white, 0.85f) : baseColors[i];
+                Color c = flashing ? Color.Lerp(baseColors[i], hitTint, 0.85f) : baseColors[i];
                 c.a = baseColors[i].a;
                 renderers[i].color = c;
             }
+        }
+
+        void UpdateDeathFade()
+        {
+            if (sink == null) return;
+            float t = deathSeconds > 0.01f ? (Time.time - deadAt) / deathSeconds : 1f;
+            float a = t < 0.55f ? 1f : Mathf.Clamp01(1f - (t - 0.55f) / 0.45f);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null) continue;
+                Color c = baseColors[i];
+                c.a = baseColors[i].a * a;
+                renderers[i].color = c;
+            }
+        }
+
+        // ---------- varredura de tiros (independe da Layer Collision Matrix) ----------
+        void ScanShots()
+        {
+            if (solid == null) return;
+            if (player != null && Mathf.Abs(player.position.x - transform.position.x) > 40f) return;
+            scanTimer -= Time.fixedDeltaTime;
+            if (scanTimer > 0f) return;
+            scanTimer = 0.02f;
+
+            Bounds b = solid.bounds;
+            ContactFilter2D f = new ContactFilter2D();
+            f.useTriggers = true;
+            int n = Physics2D.OverlapBox(b.center, new Vector2(b.size.x + 0.3f, b.size.y + 0.3f), 0f, f, scanBuf);
+            for (int i = 0; i < n; i++) TryHit(scanBuf[i]);
         }
 
         // ---------- terreno ----------
@@ -277,23 +359,28 @@ namespace PopAdventure.MayhemTheatre
         void TryHit(Collider2D other)
         {
             if (IsDead || other == null) return;
-            int id = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(other.attachedRigidbody != null ? (UnityEngine.Object)other.attachedRigidbody : other);
-            if (id == lastHitId && Time.time - lastHitTime < 0.15f) return;
+            if (other.transform.IsChildOf(transform)) return;
 
             float dmg;
-            if (MTDamage.TryReadPlayerShot(other, out dmg))
-            {
-                lastHitId = id;
-                lastHitTime = Time.time;
-                TakeDamage(dmg, other.transform.position);
-            }
+            if (!MTDamage.TryReadPlayerShot(other, out dmg)) return;
+            if (!gate.Allow(MTHitGate.IdOf(other))) return;
+            TakeDamage(dmg, other.transform.position);
         }
+
+        // ---------- compatibilidade: o SEU projétil pode chamar um destes por SendMessage / UnityEvent ----------
+        public void ReceiveDamage(float amount) { TakeDamage(amount, transform.position + Vector3.left * facing); }
+        public void ApplyDamage(float amount) { ReceiveDamage(amount); }
+        public void Damage(float amount) { ReceiveDamage(amount); }
+        public void Hit(float amount) { ReceiveDamage(amount); }
+        public void Hurt(float amount) { ReceiveDamage(amount); }
+        public void TakeHit(float amount) { ReceiveDamage(amount); }
 
         public void TakeDamage(float amount, Vector2 hitPoint)
         {
             if (IsDead) return;
             Health -= amount;
-            flashUntil = Time.time + 0.1f;
+            flashUntil = Time.time + 0.12f;
+            if (sink != null && Health > 0f) sink.AnimTrigger("Hurt");
 
             float dir = transform.position.x >= hitPoint.x ? 1f : -1f;
             knockUntil = Time.time + 0.12f;
@@ -309,6 +396,7 @@ namespace PopAdventure.MayhemTheatre
         void Die()
         {
             IsDead = true;
+            deadAt = Time.time;
             if (contact != null) contact.active = false;
             Collider2D[] cs = GetComponentsInChildren<Collider2D>();
             for (int i = 0; i < cs.Length; i++) cs[i].enabled = false;
@@ -317,8 +405,9 @@ namespace PopAdventure.MayhemTheatre
             if (Random.value < noteDropChance)
                 MTPickupFactory.Create(MTPickup.PickupKind.Note, transform.position + Vector3.up * 0.6f, notePrefab, noteSprite, new Color(1f, 0.85f, 0.2f), 0.5f);
 
+            if (sink != null) sink.AnimTrigger("Die");
             onDied.Invoke();
-            Destroy(gameObject, 0.15f);
+            Destroy(gameObject, sink != null ? Mathf.Max(0.15f, deathSeconds) : 0.15f);
         }
 
         // ---------- fábrica de placeholder ----------

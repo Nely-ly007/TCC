@@ -8,6 +8,9 @@ TagManager:
   - Ground
   - Wall
   - Boss
+  - Collectible
+  - Hazard
+  - PlayerShot
   layers:
   - Default
   - TransparentFX
@@ -17,9 +20,9 @@ TagManager:
   - UI
   - Enemy
   - 
-  - 
-  - 
-  - 
+  - Pickup
+  - Hazard
+  - PlayerShot
   - 
   - 
   - 

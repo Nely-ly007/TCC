@@ -2300,36 +2300,6 @@ Tilemap:
   m_GameObject: {fileID: 285031845}
   m_Enabled: 1
   m_Tiles:
-  - first: {x: 20, y: 1, z: 0}
-    second:
-      serializedVersion: 2
-      m_TileIndex: 0
-      m_TileSpriteIndex: 0
-      m_TileMatrixIndex: 0
-      m_TileColorIndex: 0
-      m_TileObjectToInstantiateIndex: 65535
-      dummyAlignment: 0
-      m_AllTileFlags: 1073741825
-  - first: {x: 21, y: 1, z: 0}
-    second:
-      serializedVersion: 2
-      m_TileIndex: 1
-      m_TileSpriteIndex: 1
-      m_TileMatrixIndex: 0
-      m_TileColorIndex: 0
-      m_TileObjectToInstantiateIndex: 65535
-      dummyAlignment: 0
-      m_AllTileFlags: 1073741825
-  - first: {x: 22, y: 1, z: 0}
-    second:
-      serializedVersion: 2
-      m_TileIndex: 2
-      m_TileSpriteIndex: 2
-      m_TileMatrixIndex: 0
-      m_TileColorIndex: 0
-      m_TileObjectToInstantiateIndex: 65535
-      dummyAlignment: 0
-      m_AllTileFlags: 1073741825
   - first: {x: 88, y: 2, z: 0}
     second:
       serializedVersion: 2
@@ -2503,27 +2473,27 @@ Tilemap:
   m_AnimatedTiles: {}
   m_TileAssetArray:
   - serializedVersion: 2
-    m_RefCount: 7
+    m_RefCount: 6
     m_Data: {fileID: 11400000, guid: a9a2c63410f2c084eb4cf48bdaafcd13, type: 2}
   - serializedVersion: 2
-    m_RefCount: 5
+    m_RefCount: 4
     m_Data: {fileID: 11400000, guid: ad7c970e58d5596448a5fada283281d4, type: 2}
   - serializedVersion: 2
-    m_RefCount: 8
+    m_RefCount: 7
     m_Data: {fileID: 11400000, guid: 768cbbbe89b013845b80c240f3fa1f4b, type: 2}
   m_TileSpriteArray:
   - serializedVersion: 2
-    m_RefCount: 7
+    m_RefCount: 6
     m_Data: {fileID: 21300000, guid: fb5464d484d911742bcd8f99fd8ef339, type: 3}
   - serializedVersion: 2
-    m_RefCount: 5
+    m_RefCount: 4
     m_Data: {fileID: 21300000, guid: 17a6938cf4722c84187c7e49e1bef67c, type: 3}
   - serializedVersion: 2
-    m_RefCount: 8
+    m_RefCount: 7
     m_Data: {fileID: 21300000, guid: a850e9d697deed747964142a743284fc, type: 3}
   m_TileMatrixArray:
   - serializedVersion: 2
-    m_RefCount: 20
+    m_RefCount: 17
     m_Data:
       e00: 1
       e01: 0
@@ -2543,7 +2513,7 @@ Tilemap:
       e33: 1
   m_TileColorArray:
   - serializedVersion: 2
-    m_RefCount: 20
+    m_RefCount: 17
     m_Data: {r: 1, g: 1, b: 1, a: 1}
   m_TileObjectToInstantiateArray: []
   m_AnimationFrameRate: 1
@@ -23555,6 +23525,16 @@ Tilemap:
       m_TileObjectToInstantiateIndex: 65535
       dummyAlignment: 0
       m_AllTileFlags: 2147483649
+  - first: {x: 131, y: 3, z: 0}
+    second:
+      serializedVersion: 2
+      m_TileIndex: 6
+      m_TileSpriteIndex: 6
+      m_TileMatrixIndex: 0
+      m_TileColorIndex: 0
+      m_TileObjectToInstantiateIndex: 65535
+      dummyAlignment: 0
+      m_AllTileFlags: 2147483649
   - first: {x: 137, y: 3, z: 0}
     second:
       serializedVersion: 2
@@ -28476,7 +28456,7 @@ Tilemap:
     m_RefCount: 141
     m_Data: {fileID: 11400000, guid: 1c48147b21f967144898e2ea1e109d25, type: 2}
   - serializedVersion: 2
-    m_RefCount: 8
+    m_RefCount: 9
     m_Data: {fileID: 11400000, guid: e5f67d20181a4274db9f7c55961413bf, type: 2}
   - serializedVersion: 2
     m_RefCount: 250
@@ -28504,7 +28484,7 @@ Tilemap:
     m_RefCount: 141
     m_Data: {fileID: 21300000, guid: 0416cbeeff77f2a43b62b44cbf438e4d, type: 3}
   - serializedVersion: 2
-    m_RefCount: 8
+    m_RefCount: 9
     m_Data: {fileID: 21300000, guid: 8bd8fa665f0fb904793b0e429a221332, type: 3}
   - serializedVersion: 2
     m_RefCount: 250
@@ -28514,7 +28494,7 @@ Tilemap:
     m_Data: {fileID: 21300000, guid: 269ce6be194eb6548817b4676817cd6c, type: 3}
   m_TileMatrixArray:
   - serializedVersion: 2
-    m_RefCount: 2029
+    m_RefCount: 2030
     m_Data:
       e00: 1
       e01: 0
@@ -28534,7 +28514,7 @@ Tilemap:
       e33: 1
   m_TileColorArray:
   - serializedVersion: 2
-    m_RefCount: 2029
+    m_RefCount: 2030
     m_Data: {r: 1, g: 1, b: 1, a: 1}
   m_TileObjectToInstantiateArray: []
   m_AnimationFrameRate: 1
@@ -30638,7 +30618,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5761293041278314755, guid: 7b076913827280544ab532805697ab36, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 2.68
+      value: 0.49
       objectReference: {fileID: 0}
     - target: {fileID: 5761293041278314755, guid: 7b076913827280544ab532805697ab36, type: 3}
       propertyPath: m_LocalPosition.z
@@ -30973,7 +30953,6 @@ Transform:
   - {fileID: 1539797686}
   - {fileID: 1040501201}
   - {fileID: 216504018}
-  - {fileID: 1602583328}
   - {fileID: 2073910473}
   - {fileID: 1512902531}
   - {fileID: 242155149}
@@ -31180,68 +31159,6 @@ PrefabInstance:
 Transform:
   m_CorrespondingSourceObject: {fileID: 8863987025304615458, guid: 0ccf787452ad2114697714e12aa8a97d, type: 3}
   m_PrefabInstance: {fileID: 1592663775}
-  m_PrefabAsset: {fileID: 0}
---- !u!1001 &1602583327
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1567106968}
-    m_Modifications:
-    - target: {fileID: 3274314647168994005, guid: 7b076913827280544ab532805697ab36, type: 3}
-      propertyPath: m_Name
-      value: Pickup_Vinyl
-      objectReference: {fileID: 0}
-    - target: {fileID: 5761293041278314755, guid: 7b076913827280544ab532805697ab36, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 20.6
-      objectReference: {fileID: 0}
-    - target: {fileID: 5761293041278314755, guid: 7b076913827280544ab532805697ab36, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 2.61
-      objectReference: {fileID: 0}
-    - target: {fileID: 5761293041278314755, guid: 7b076913827280544ab532805697ab36, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5761293041278314755, guid: 7b076913827280544ab532805697ab36, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 5761293041278314755, guid: 7b076913827280544ab532805697ab36, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5761293041278314755, guid: 7b076913827280544ab532805697ab36, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5761293041278314755, guid: 7b076913827280544ab532805697ab36, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5761293041278314755, guid: 7b076913827280544ab532805697ab36, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5761293041278314755, guid: 7b076913827280544ab532805697ab36, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5761293041278314755, guid: 7b076913827280544ab532805697ab36, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 7b076913827280544ab532805697ab36, type: 3}
---- !u!4 &1602583328 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 5761293041278314755, guid: 7b076913827280544ab532805697ab36, type: 3}
-  m_PrefabInstance: {fileID: 1602583327}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1617921452
 PrefabInstance:
@@ -36458,11 +36375,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5761293041278314755, guid: 7b076913827280544ab532805697ab36, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 21.58
+      value: 20.92
       objectReference: {fileID: 0}
     - target: {fileID: 5761293041278314755, guid: 7b076913827280544ab532805697ab36, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 2.64
+      value: 0.6
       objectReference: {fileID: 0}
     - target: {fileID: 5761293041278314755, guid: 7b076913827280544ab532805697ab36, type: 3}
       propertyPath: m_LocalPosition.z

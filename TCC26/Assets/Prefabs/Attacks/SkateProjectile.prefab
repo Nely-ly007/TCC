@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 4407080307712681645}
   - component: {fileID: 3790315304958673070}
   - component: {fileID: 9059914393915887691}
+  - component: {fileID: 2379938713099900807}
   m_Layer: 0
   m_Name: SkateProjectile
   m_TagString: Untagged
@@ -181,3 +182,17 @@ Rigidbody2D:
   m_SleepingMode: 1
   m_CollisionDetection: 1
   m_Constraints: 0
+--- !u!114 &2379938713099900807
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2570864471619808636}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc8acec8609ac0a4d9f88b83e67e7f3f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PopAdventure.MayhemTheatre.MTDamageSource
+  damage: 10
+  destroyOnHit: 0

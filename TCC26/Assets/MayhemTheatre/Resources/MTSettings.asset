@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8512eda4df3df040b21ea927432bc56, type: 3}
+  m_Name: MTSettings
+  m_EditorClassIdentifier: Assembly-CSharp::PopAdventure.MayhemTheatre.MTSettings
+  tagPlayer: Player
+  tagEnemy: Enemy
+  tagBoss: Boss
+  tagPickup: Collectible
+  tagGround: Ground
+  tagHazard: Hazard
+  tagPlayerShot: PlayerShot
+  layerPlayer: 
+  layerGround: Ground
+  layerEnemy: Enemy
+  layerBoss: Enemy
+  layerPickup: Pickup
+  layerHazard: Hazard
+  layerPlayerShot: PlayerShot
+  shotKeywords:
+  - projectile
+  - projetil
+  - "proj\xE9til"
+  - musicnote
+  - music_note
+  - melody
+  - melodia
+  - nota
+  - note
+  - bullet
+  - shot
+  - tiro
+  - attack
+  - ataque
+  - hitbox
+  - playerattack
+  defaultShotDamage: 10
+  autoBridge: 1
+  gameManagerType: GameManager
+  instanceMembers:
+  - Instance
+  - instance
+  - Singleton
+  - Current
+  addVinylMethods:
+  - AddVinyl
+  - AddVinyls
+  - CollectVinyl
+  - CollectVinil
+  - AddVinil
+  - AddVinis
+  - AdicionarVinil
+  - ColetarVinil
+  - AddCoin
+  - AddCoins
+  - AddCurrency
+  - AddMoney
+  addFragmentMethods:
+  - AddFragment
+  - CollectFragment
+  - CollectGoldenFragment
+  - AddDiscFragment
+  - ColetarFragmento
+  - AdicionarFragmento
+  - AddGoldenFragment
+  completeLevelMethods:
+  - CompleteLevel
+  - LevelComplete
+  - FinishLevel
+  - OnLevelComplete
